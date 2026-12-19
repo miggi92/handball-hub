@@ -22,12 +22,17 @@ Web-Push (VAPID) ohne Fremddienst. Ereignisse je Mannschaft des Trainers:
    - holt die Liga frisch von h4a (nicht aus dem Nitro-Cache), vergleicht mit `league_snapshots`
      (`ScheduleDiff`), bestimmt fällige Erinnerungen (`ReminderPlanner`, gemerkt in `reminded`),
    - formuliert Nachrichten (`NotificationComposer`), filtert nach Einstellungen, verschickt (`PushSender`),
-   - löscht Abos, die der Push-Dienst mit 404/410 ablehnt, speichert den neuen Snapshot.
+   - löscht Abos, die der Push-Dienst mit 410 (Gone) ablehnt, speichert den neuen Snapshot.
+     Andere Fehler (auch 404) werden nur geloggt – Status + Antwort stehen im Vercel-Log.
    - Erster Lauf einer Liga legt nur den Snapshot an (keine Nachrichtenflut).
 4. **Service Worker** zeigt die Nachricht (`tag` ersetzt ältere zum selben Spiel) und öffnet beim Antippen `url`
    (Spielseite `/teams/:id/spiel/:gameId`).
 
-`POST /api/push/test` schickt eine Testnachricht an alle Geräte des angemeldeten Trainers (Button in den Einstellungen).
+`POST /api/push/test` schickt eine Testnachricht an alle Geräte des angemeldeten Trainers (Button in den Einstellungen)
+und liefert je Gerät Status + Antwort des Push-Dienstes; die App zeigt sie bei Fehlern an.
+Beim Einschalten wird immer ein frisches Abo angelegt (ein altes im Browser kann beim Push-Dienst schon ungültig sein).
+
+Erprobt am 19.12.2026: Test-Push auf Android/Chrome angekommen, erster Cron-Lauf hat den Snapshot angelegt.
 
 ## Klassen (`shared/notifications/`, getestet in `tests/notifications.test.ts`, `tests/notification-job.test.ts`)
 - `ScheduleDiff.diff(before, after)` → `ScheduleChange[]` (neue Spiele werden ignoriert, gespielte nicht „verlegt“).
