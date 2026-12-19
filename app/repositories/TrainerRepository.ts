@@ -1,6 +1,6 @@
 // Vertrag für die Daten eines Trainers (Mannschaften, Spielerinfos, Spielnotizen).
 // Zwei Umsetzungen: SupabaseTrainerRepository (mit Account) und LocalTrainerRepository (Demo, im Browser).
-import type { Position } from '#shared'
+import type { NotificationKind, Position } from '#shared'
 
 export interface TeamRecord {
   id: string
@@ -37,6 +37,15 @@ export interface GameNoteRecord {
   notes: string | null
 }
 
+/** Web-Push-Abo eines Geräts inkl. Einstellungen je Ereignistyp */
+export interface PushSubscriptionRecord {
+  endpoint: string
+  p256dh: string
+  auth: string
+  device: string | null
+  prefs: Record<NotificationKind, boolean>
+}
+
 export interface TrainerRepository {
   readonly kind: 'supabase' | 'local'
   listTeams(): Promise<TeamRecord[]>
@@ -48,6 +57,10 @@ export interface TrainerRepository {
   savePlayer(player: PlayerRecord): Promise<PlayerRecord>
   getGameNote(teamId: string, gameId: string): Promise<GameNoteRecord | null>
   saveGameNote(note: GameNoteRecord): Promise<void>
+  /** Push-Abos (nur mit Account; im Demo-Modus gibt es keine Benachrichtigungen) */
+  getPushSubscription(endpoint: string): Promise<PushSubscriptionRecord | null>
+  savePushSubscription(sub: PushSubscriptionRecord): Promise<void>
+  removePushSubscription(endpoint: string): Promise<void>
 }
 
 export function emptyPlayer(club: string, name: string, nameKey: string): PlayerRecord {

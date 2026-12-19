@@ -12,7 +12,12 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     festspielenDataUrl: 'https://miggi92.github.io/Festspielen/data/data.json',
+    // Push-Benachrichtigungen (siehe .agents/benachrichtigungen.md); Schlüssel: npx web-push generate-vapid-keys
+    vapidPrivateKey: '', // NUXT_VAPID_PRIVATE_KEY
+    vapidSubject: 'mailto:admin@example.com', // NUXT_VAPID_SUBJECT (Kontakt für Push-Dienste)
+    cronSecret: process.env.CRON_SECRET || '', // CRON_SECRET (Vercel) oder NUXT_CRON_SECRET
     public: {
+      vapidPublicKey: '', // NUXT_PUBLIC_VAPID_PUBLIC_KEY
       demo,
       defaultOg: 216, // Baden-Württembergischer Handball-Verband
     },

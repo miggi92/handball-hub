@@ -9,6 +9,8 @@
 | `GET /api/h4a/league/:id/stats?og=216` | `TeamSeason` je Mannschaft der Liga (ohne Einzelspiel-Analysen) | 10 min, SWR |
 | `GET /api/h4a/report/:sgid?home=&guest=` | geparster Spielbericht (`ParsedReport`) | dauerhaft (ReportStore) |
 | `GET /api/festspielen` | Festspielen-`data.json` durchgereicht | 30 min, SWR |
+| `GET/POST /api/cron/notify` | Push-Job (Bearer `CRON_SECRET`), siehe `benachrichtigungen.md` | – |
+| `POST /api/push/test` | Testnachricht an eigene Geräte (Login nötig) | – |
 
 - Caches über `defineCachedFunction` (Nitro-Storage, Standard: Speicher der Funktion). Auf Vercel pro Instanz;
   der wichtige, teure Teil (PDF-Parsing) ist zusätzlich dauerhaft in Supabase.
@@ -21,10 +23,12 @@
 - `H4aClient` – kennt URLs, Retries (3×, Backoff), wandelt via `LeagueMapper` / `ReportParser`.
 - `ReportStore` – `get(sGID, labels)` / `getMany(items, concurrency)`; Reihenfolge Speicher → `h4a_reports` → h4a.
   Schreibt nur mit Secret Key (`NUXT_SUPABASE_SECRET_KEY`), sonst nur Speicher-Cache.
+- `PushSender` (web-push/VAPID) und `NotificationJob` (Änderungserkennung + Versand) – siehe `benachrichtigungen.md`.
 
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
-Migrationen `init` und `game_notes_owner_index` sind dort eingespielt; Security-Advisor ohne Befund.
+Migrationen `init`, `game_notes_owner_index` und `push` sind dort eingespielt; Security-Advisor: nur der erwartete
+Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key).
 
 | Tabelle | Inhalt | RLS |
 | --- | --- | --- |
@@ -32,6 +36,8 @@ Migrationen `init` und `game_notes_owner_index` sind dort eingespielt; Security-
 | `players` | Spielerinfos pro `(owner_id, club, name_key)`: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen | nur Eigentümer |
 | `game_notes` | Bewertung 1–5 + Notizen pro `(team_id, game_id)` | nur Eigentümer, Team muss eigenes sein |
 | `h4a_reports` | `sgid`, `parser_version`, `data` (jsonb) | lesen: angemeldet; schreiben: nur Secret Key |
+| `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
+| `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
 
 `owner_id` hat Default `auth.uid()` – Inserts aus der App setzen ihn nicht selbst.
 Positionen: `TW, LA, RL, RM, RR, RA, KM` (identisch zu `shared/analysis/positions.ts`).
@@ -44,6 +50,7 @@ Geprüft mit PGlite: Schema läuft durch, RLS trennt Nutzer, fremde Notizen/Cach
 | `NUXT_SUPABASE_SECRET_KEY` | nur Server: dauerhafter Bericht-Cache |
 | `NUXT_FESTSPIELEN_DATA_URL` | URL oder lokaler Pfad der Festspielen-`data.json` |
 | `NUXT_PUBLIC_DEMO=true` | Demo-Modus erzwingen |
+| `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `CRON_SECRET` | Push, siehe `benachrichtigungen.md` |
 
 ## Auth
 `@nuxtjs/supabase` mit `redirect` (Login-Pflicht außer `/login`, `/confirm`). Login per `signInWithOtp`:

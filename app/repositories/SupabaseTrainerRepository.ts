@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { GameNoteRecord, NewTeam, PlayerRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { GameNoteRecord, NewTeam, PlayerRecord, PushSubscriptionRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
 /** Speichert in Supabase (Tabellen teams, players, game_notes; RLS: nur eigene Zeilen). */
 export class SupabaseTrainerRepository implements TrainerRepository {
@@ -83,6 +83,40 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     const { error } = await this.db
       .from('game_notes')
       .upsert({ team_id: n.teamId, game_id: n.gameId, rating: n.rating, notes: n.notes }, { onConflict: 'team_id,game_id' })
+    if (error) throw error
+  }
+
+  async getPushSubscription(endpoint: string) {
+    const { data, error } = await this.db.from('push_subscriptions').select('*').eq('endpoint', endpoint).maybeSingle()
+    if (error) throw error
+    if (!data) return null
+    return {
+      endpoint: data.endpoint,
+      p256dh: data.p256dh,
+      auth: data.auth,
+      device: data.device,
+      prefs: { results: data.notify_results, changes: data.notify_changes, reminders: data.notify_reminders },
+    }
+  }
+
+  async savePushSubscription(s: PushSubscriptionRecord) {
+    const { error } = await this.db.from('push_subscriptions').upsert(
+      {
+        endpoint: s.endpoint,
+        p256dh: s.p256dh,
+        auth: s.auth,
+        device: s.device,
+        notify_results: s.prefs.results,
+        notify_changes: s.prefs.changes,
+        notify_reminders: s.prefs.reminders,
+      },
+      { onConflict: 'owner_id,endpoint' },
+    )
+    if (error) throw error
+  }
+
+  async removePushSubscription(endpoint: string) {
+    const { error } = await this.db.from('push_subscriptions').delete().eq('endpoint', endpoint)
     if (error) throw error
   }
 

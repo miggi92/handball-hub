@@ -1,0 +1,22 @@
+# Stündlicher Lauf für Push-Benachrichtigungen (Vercel Hobby erlaubt Cron nur einmal am Tag).
+# Repo-Einstellungen → Secrets and variables → Actions:
+#   Variable APP_URL  (z. B. https://trainerbank.vercel.app)
+#   Secret   CRON_SECRET (gleicher Wert wie in Vercel)
+name: Benachrichtigungen
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    if: ${{ vars.APP_URL != '' }}
+    steps:
+      - name: Spielpläne prüfen und Pushes verschicken
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS --max-time 280 -X POST -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/notify"

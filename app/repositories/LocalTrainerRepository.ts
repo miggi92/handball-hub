@@ -67,4 +67,15 @@ export class LocalTrainerRepository implements TrainerRepository {
     s.notes = [...s.notes.filter((x) => !(x.teamId === n.teamId && x.gameId === n.gameId)), n]
     this.write(s)
   }
+
+  // Demo-Modus: ohne Server-Konto keine Push-Benachrichtigungen
+  async getPushSubscription() {
+    return null
+  }
+
+  async savePushSubscription(): Promise<void> {
+    throw new Error('Benachrichtigungen gibt es nur mit Account')
+  }
+
+  async removePushSubscription() {}
 }

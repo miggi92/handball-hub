@@ -46,6 +46,7 @@ async function logout() {
         </ul>
         <UButton to="/teams/new" variant="soft" icon="i-lucide-plus" class="mt-2">Mannschaft hinzufügen</UButton>
       </SectionCard>
+      <NotificationSettings />
       <SectionCard title="Darstellung">
         <USelect v-model="colorMode.preference" :items="modeItems" class="w-40" />
       </SectionCard>

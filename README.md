@@ -29,15 +29,18 @@ npm test
 
 ## Einrichten (Produktion)
 
-1. **Supabase-Projekt** anlegen (Region EU), dann die Migration ausführen:
-   SQL-Editor → Inhalt von `supabase/migrations/20261219000000_init.sql` ausführen
+1. **Supabase-Projekt** anlegen (Region EU), dann die Migrationen ausführen:
+   SQL-Editor → alle Dateien aus `supabase/migrations/` der Reihe nach ausführen
    (oder `supabase link` + `supabase db push`).
 2. **Auth** (Supabase → Authentication):
    - URL-Konfiguration: Site URL = deine Domain, Redirect URL = `https://<domain>/confirm`
    - E-Mail-Template „Magic Link“: zusätzlich den Code `{{ .Token }}` ausgeben (für die Anmeldung per Code in der Home-Bildschirm-App)
 3. **Vercel** (oder Netlify): Repo importieren, Framework „Nuxt“ wird erkannt. Umgebungsvariablen aus `.env.example` setzen:
    `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_KEY`, `NUXT_SUPABASE_SECRET_KEY`.
-4. Auf dem Handy öffnen → „Zum Home-Bildschirm“.
+4. **Push-Benachrichtigungen** (optional): `npx web-push generate-vapid-keys`, dann in Vercel
+   `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT` und `CRON_SECRET` setzen.
+   Im GitHub-Repo: Variable `APP_URL` und Secret `CRON_SECRET` → `.github/workflows/notify.yml` läuft stündlich.
+5. Auf dem Handy öffnen → „Zum Home-Bildschirm“.
 
 ## Datenquelle
 

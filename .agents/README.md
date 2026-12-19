@@ -12,6 +12,7 @@ Bitte bei größeren Änderungen die passende Datei mitpflegen.
 | [frontend.md](frontend.md) | Seiten, Komponenten, Composables, Repositories, Design-Regeln |
 | [analyse.md](analyse.md) | Definition aller Kennzahlen (Läufe, Über-/Unterzahl, Auszeit-Wirkung …) |
 | [festspielen.md](festspielen.md) | Einbindung der Festspielregeln aus dem Repo miggi92/Festspielen |
-| [roadmap.md](roadmap.md) | Offene Ideen, u. a. Push-Benachrichtigungen (ausgearbeitet) |
+| [benachrichtigungen.md](benachrichtigungen.md) | Push: Ablauf, Klassen, Konfiguration, Grenzen |
+| [roadmap.md](roadmap.md) | Offene Ideen |
 
 Kurzfassung für den Einstieg: `AGENTS.md` im Repo-Root.

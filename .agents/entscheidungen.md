@@ -57,9 +57,11 @@ Neue Entscheidungen unten anhängen (Datum, Entscheidung, Grund, verworfene Alte
 - Eigene Mannschaft Orange `#e07a1f`, Gegner Blau `#2f6fb0` (dunkel `#3d86d0`), mit dem Palette-Validator geprüft
   (Farbenblindheit, Kontrast, hell + dunkel). Text nie in Serienfarbe; Ergebnisse immer mit Buchstabe (S/U/N), nie nur Farbe.
 
-### Push-Benachrichtigungen: nicht in Version 1
-- Wunsch des Nutzers („wenn es easy geht“). Braucht Service Worker, VAPID-Schlüssel, Abo-Tabelle und einen
-  zeitgesteuerten Job mit Änderungserkennung; auf iOS nur als installierte Home-Bildschirm-App. Plan: `roadmap.md`.
+### Push-Benachrichtigungen: Web-Push + stündlicher Job
+- Web-Push mit VAPID (`web-push`), eigener Service Worker statt PWA-Modul (klein, keine Caching-Überraschungen).
+- Änderungserkennung über Snapshots je Liga statt Webhooks (h4a bietet keine). Takt: GitHub Action stündlich,
+  weil Vercel Hobby Cron nur täglich erlaubt. Erster Lauf je Liga verschickt nichts.
+- Einstellungen je Gerät (Spalten am Abo), nicht je Mannschaft – reicht für den Anfang. Details: `benachrichtigungen.md`.
 
 ### Schrift und Icons lokal gebündelt
 - Inter über `@fontsource-variable/inter`, Lucide-Icons über `@iconify-json/lucide` + `icon.clientBundle`.

@@ -9,7 +9,7 @@ import { ReportStore } from '../services/ReportStore'
 export const h4a = new H4aClient()
 
 /** Supabase mit Secret Key – nur wenn konfiguriert, sonst läuft der Cache nur im Speicher. */
-function adminDb(event: H3Event) {
+export function adminDb(event: H3Event) {
   const cfg = useRuntimeConfig().supabase as { secretKey?: string; serviceKey?: string } | undefined
   if (!cfg?.secretKey && !cfg?.serviceKey) return null
   try {
