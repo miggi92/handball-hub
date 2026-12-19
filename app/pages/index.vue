@@ -13,6 +13,7 @@ const demo = useRuntimeConfig().public.demo
     </AppHeader>
     <main class="safe-bottom mx-auto max-w-2xl space-y-3 p-3">
       <UAlert v-if="demo" color="info" variant="subtle" icon="i-lucide-flask-conical" title="Demo-Modus" description="Ohne Account: Deine Daten bleiben nur in diesem Browser." />
+      <InstallCard compact />
       <template v-if="status === 'pending'">
         <USkeleton v-for="i in 2" :key="i" class="h-32 w-full rounded-2xl" />
       </template>

@@ -50,9 +50,7 @@ async function logout() {
       <SectionCard title="Darstellung">
         <USelect v-model="colorMode.preference" :items="modeItems" class="w-40" />
       </SectionCard>
-      <SectionCard title="Als App installieren">
-        <p class="text-sm text-(--ui-text-muted)">iPhone: Teilen → „Zum Home-Bildschirm“. Android: Menü → „App installieren“.</p>
-      </SectionCard>
+      <InstallCard />
       <p class="text-center text-xs text-(--ui-text-muted)">Daten: handball4all · Festspiel-Regeln: Festspielen</p>
     </main>
   </div>

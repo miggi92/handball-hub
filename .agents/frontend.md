@@ -40,3 +40,12 @@ Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4
 - Ergebnis/Status nie nur über Farbe (S/U/N-Buchstaben, Icons bei Festspielen).
 - Zahlen `tabular`, deutsche Formatierung (`utils/format.ts`).
 - Dunkelmodus funktioniert über Nuxt-UI-Variablen (`--ui-bg`, `--ui-text-muted` …) – keine festen Grautöne verwenden.
+
+## Installation als App (PWA)
+- `plugins/pwa.client.ts` registriert `public/sw.js` bei jedem Start (Push + Installierbarkeit) und fängt
+  `beforeinstallprompt` früh ab → `services/InstallPrompt.ts` (Zustand `installed | available | ios | manual`).
+- `useInstall()` + `components/settings/InstallCard.vue`: Button „App installieren“ (Chrome/Edge/Samsung),
+  sonst Anleitung (iOS: Teilen → Zum Home-Bildschirm; Android ohne Ereignis: Menü → App installieren).
+  `compact` = ausblendbare Leiste auf der Startseite (Merker in localStorage).
+- Manifest mit `id`, `scope`, `display: standalone`, Icons 192/512 + maskable. Prüfen: Chromium-CDP
+  `Page.getInstallabilityErrors` (liefert aktuell keine Fehler).
