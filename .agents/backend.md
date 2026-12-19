@@ -52,6 +52,12 @@ Geprüft mit PGlite: Schema läuft durch, RLS trennt Nutzer, fremde Notizen/Cach
 | `NUXT_PUBLIC_DEMO=true` | Demo-Modus erzwingen |
 | `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `CRON_SECRET` | Push, siehe `benachrichtigungen.md` |
 
+## Hosting (Vercel)
+Projekt `trainerbank` im Team MGM12 (Hobby), Produktion: https://trainerbank-seven.vercel.app.
+Variablen gesetzt (Production + Preview): Supabase-URL/-Key, VAPID-Schlüssel + Subject, `CRON_SECRET`.
+`NUXT_SUPABASE_SECRET_KEY` trägt der Inhaber selbst im Dashboard ein. Git-Verbindung (Auto-Deploy) muss über die
+Vercel-GitHub-App freigegeben werden; bis dahin `vercel deploy --prod`.
+
 ## Auth
 `@nuxtjs/supabase` mit `redirect` (Login-Pflicht außer `/login`, `/confirm`). Login per `signInWithOtp`:
 E-Mail-Link **und** 6-stelliger Code (`verifyOtp`) – der Code ist wichtig für installierte iOS-Web-Apps, die Links im

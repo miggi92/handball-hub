@@ -15,6 +15,8 @@ Web-Push (VAPID) ohne Fremddienst. Ereignisse je Mannschaft des Trainers:
    Ein Abo pro Gerät; die drei Schalter gelten je Gerät.
 2. **Zeitgesteuert** (`.github/workflows/notify.yml`, stündlich zu Minute 7): `POST /api/cron/notify` mit
    `Authorization: Bearer $CRON_SECRET`. Vercel Hobby erlaubt Cron nur täglich, deshalb GitHub Actions.
+   Zusätzlich `vercel.json`: täglicher Vercel-Cron 16:07 UTC (17:07 Winterzeit) als Rückfallebene – Vercel schickt
+   den Header mit `CRON_SECRET` selbst.
 3. **`NotificationJob`** (`server/services/NotificationJob.ts`, Secret Key nötig):
    - lädt `teams` + `push_subscriptions`, gruppiert Mannschaften (nur Trainer mit Gerät) nach Liga,
    - holt die Liga frisch von h4a (nicht aus dem Nitro-Cache), vergleicht mit `league_snapshots`
