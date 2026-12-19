@@ -1,6 +1,12 @@
 import type { NotificationKind } from '#shared'
 import { PushManager, type PushSupport } from '~/services/PushManager'
 
+export interface PushTestResult {
+  sent: number
+  devices: number
+  results: { device: string | null; service: string; result: 'sent' | 'gone' | 'failed'; status?: number; detail?: string }[]
+}
+
 /** Zustand + Aktionen für Push-Benachrichtigungen auf diesem Gerät */
 export function usePush() {
   const repo = useTrainerRepo()
@@ -56,7 +62,7 @@ export function usePush() {
     })
 
   // Server-Route liest die Anmeldung aus dem Supabase-Cookie
-  const test = () => run(() => $fetch<{ sent: number; devices: number }>('/api/push/test', { method: 'POST' }))
+  const test = () => run(() => $fetch<PushTestResult>('/api/push/test', { method: 'POST' }))
 
   return { support, configured, permission, enabled, prefs, busy, load, enable, disable, setPref, test }
 }

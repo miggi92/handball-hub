@@ -45,16 +45,15 @@ export class PushManager {
     return reg ? reg.pushManager.getSubscription() : null
   }
 
-  /** Fragt die Berechtigung an und legt ein Abo an (bzw. liefert das bestehende) */
+  /** Fragt die Berechtigung an und legt ein neues Abo an */
   async subscribe(vapidPublicKey: string): Promise<PushSubscription> {
     const permission = await Notification.requestPermission()
     if (permission !== 'granted') throw new Error('Benachrichtigungen wurden im Browser nicht erlaubt')
     const reg = await this.registration()
     await navigator.serviceWorker.ready
-    return (
-      (await reg.pushManager.getSubscription()) ??
-      reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PushManager.base64ToBytes(vapidPublicKey) })
-    )
+    // Immer ein frisches Abo: ein altes kann beim Push-Dienst schon ungültig sein oder zu einem anderen Schlüssel gehören
+    await (await reg.pushManager.getSubscription())?.unsubscribe()
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PushManager.base64ToBytes(vapidPublicKey) })
   }
 
   async unsubscribe(): Promise<string | null> {

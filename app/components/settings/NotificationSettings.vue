@@ -26,7 +26,14 @@ const toggle = (on: boolean) => attempt(on ? enable : disable, on ? 'Benachricht
 function sendTest() {
   return attempt(async () => {
     const r = await test()
-    toast.add({ title: r.sent ? `Test an ${r.sent} Gerät(e) geschickt` : 'Kein Gerät erreicht' })
+    if (r.sent) return toast.add({ title: `Test an ${r.sent} Gerät(e) geschickt`, color: 'success' })
+    const failed = r.results.find((x) => x.result !== 'sent')
+    toast.add({
+      title: r.devices ? 'Push-Dienst hat abgelehnt' : 'Kein Gerät gespeichert',
+      description: failed ? `${failed.service}: HTTP ${failed.status ?? '?'} ${failed.detail ?? ''}`.trim() : 'Schalte die Benachrichtigungen aus und wieder an.',
+      color: 'error',
+      duration: 15000,
+    })
   })
 }
 </script>
