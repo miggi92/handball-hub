@@ -28,3 +28,13 @@ Tore je Position aus den Spielerinfos des Trainers; ohne Info → „Position un
 ## Ideen für mehr
 Torhüter-Paraden (nicht im Bericht), Tore nach Spielstand (knapp/deutlich), Heim/Auswärts-Splits pro Spieler,
 Strafen-Häufung pro Spielphase, Vergleich mit Liga-Durchschnitt.
+
+## Vergleich eigene Mannschaft vs. Gegner (`TeamComparison`)
+Auf der Gegnerseite („Wir im Vergleich“), Grundlage sind die `TeamSeason`-Werte beider Mannschaften aus derselben Liga.
+- `metrics()`: Punkte, Tore, Gegentore, Tore je Halbzeit (pro Spiel, Basis `played`); 7m-Quote; 7m herausgeholt,
+  2 Min, Tore in Überzahl (pro Spiel **mit Bericht**, Basis `withReport`); Anteil beste Werfer:in / Top 3 an allen Toren.
+  Jede Kennzahl hat `better: 'high' | 'low'`; `TeamComparison.leader()` sagt, wer vorne liegt (Text „Vorteil …“, nie nur Farbe).
+- `segments('for' | 'against')`: Tore/Gegentore je 10 Minuten als Schnitt pro Spiel mit Bericht.
+- `pointsRace()`: kumulierte Punkte nach jedem Spiel (Sieg 2, Unentschieden 1) inkl. Gegner/Ergebnis für den Tooltip.
+Darstellung: `ComparisonBars`, `PointsRaceChart`, `SegmentChart` (Farben `--viz-own` / `--viz-opp`, Legende immer dabei).
+Touch: Tooltips verschwinden nur bei `pointerleave` mit Maus (Touch löst nach dem Tippen sonst sofort `pointerleave` aus).

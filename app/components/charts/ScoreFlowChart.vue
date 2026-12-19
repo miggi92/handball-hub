@@ -52,7 +52,7 @@ function onMove(e: PointerEvent) {
   <div>
     <ChartLegend :items="[{ label: `Führung ${ownLabel}`, color: 'var(--viz-own)' }, { label: `Führung ${oppLabel}`, color: 'var(--viz-opp)' }]" class="mb-2" />
     <div class="relative">
-      <svg ref="svg" :viewBox="`0 0 ${W} ${H}`" class="w-full touch-pan-y select-none" role="img" :aria-label="`Spielverlauf ${ownLabel} gegen ${oppLabel}`" @pointermove="onMove" @pointerdown="onMove" @pointerleave="hover = null">
+      <svg ref="svg" :viewBox="`0 0 ${W} ${H}`" class="w-full touch-pan-y select-none" role="img" :aria-label="`Spielverlauf ${ownLabel} gegen ${oppLabel}`" @pointermove="onMove" @pointerdown="onMove" @pointerleave="(e: PointerEvent) => e.pointerType === 'mouse' && (hover = null)">
         <defs>
           <clipPath id="above"><rect :x="0" :y="0" :width="W" :height="y(0)" /></clipPath>
           <clipPath id="below"><rect :x="0" :y="y(0)" :width="W" :height="H" /></clipPath>

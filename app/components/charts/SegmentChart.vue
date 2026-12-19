@@ -22,8 +22,8 @@ const active = ref<number | null>(null)
         :key="r.label"
         type="button"
         class="relative flex h-full flex-1 flex-col justify-end"
-        @pointerenter="active = i"
-        @pointerleave="active = null"
+        @pointerenter="(e: PointerEvent) => e.pointerType === 'mouse' && (active = i)"
+        @pointerleave="(e: PointerEvent) => e.pointerType === 'mouse' && (active = null)"
         @click="active = active === i ? null : i"
       >
         <div class="flex h-full items-end justify-center gap-0.5">
