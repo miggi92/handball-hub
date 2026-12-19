@@ -1,0 +1,42 @@
+# Frontend
+
+Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4, Tailwind 4, Farben in
+`app/assets/css/main.css` (`bank` = Orange als `primary`, `--color-court` = Hallenblau, `--viz-*` für Diagramme).
+
+## Seiten
+| Route | Datei | Inhalt |
+| --- | --- | --- |
+| `/login`, `/confirm` | `pages/login.vue`, `confirm.vue` | Anmeldung (Link oder Code) |
+| `/` | `pages/index.vue` | Meine Mannschaften (`TeamCard`: Platz, nächstes/letztes Spiel) |
+| `/teams/new` | `pages/teams/new.vue` | Assistent Verband → Bezirk → Liga → Mannschaft |
+| `/teams/:id` | `pages/teams/[id].vue` | Rahmen mit Reitern; Detailseiten zeigen Zurück-Pfeil |
+| `/teams/:id` (index) | `[id]/index.vue` | nächstes Spiel (Halle + Navigation), Platz/Punkte, Form, letzte Spiele, Tabelle |
+| `/teams/:id/spiele` | `[id]/spiele.vue` | kommend (→ Gegneranalyse) / gespielt (→ Spielanalyse) |
+| `/teams/:id/kader` | `[id]/kader.vue` | `SeasonOverview` der eigenen Mannschaft |
+| `/teams/:id/gegner` | `[id]/gegner/index.vue` | alle Gegner mit Kennzahlen, Form, Top-Torschütze |
+| `/teams/:id/gegner/:name` | `[id]/gegner/[name].vue` | nächstes Duell, direkter Vergleich, `SeasonOverview`, Ergebnisse, nächste Spiele des Gegners |
+| `/teams/:id/spiel/:gameId` | `[id]/spiel/[gameId].vue` | Bewertung, Spielverlauf, Vergleich, Phasen, Positionen, Spieler beider Teams, eigene Notizen |
+| `/teams/:id/festspielen` | `[id]/festspielen.vue` | `FestspielenView` (Verein wählbar) |
+| `/einstellungen` | `pages/einstellungen.vue` | Account, Mannschaften entfernen, Hell/Dunkel |
+
+## Bausteine
+- `components/` hat Unterordner, Namen **ohne** Präfix (`components: [{ pathPrefix: false }]`).
+- Basis: `AppHeader` (sticky, Safe-Area), `AppLogo`, `SectionCard`, `StatTile`.
+- `team/`: `TeamCard`, `LeagueTable`, `FormStrip`, `SeasonOverview` (eigene Mannschaft **und** Gegner), `FestspielenView`.
+- `game/`: `GameRow`, `NextGameCard`, `InsightList`, `RatingInput`, `GameNotes`.
+- `player/`: `PlayerStatsList` (sortierbar), `PlayerBadges`, `PlayerEditDrawer` (Bottom-Sheet, `save`-Prop ist async).
+- `charts/`: `ScoreFlowChart` (Tordifferenz als Treppenlinie, Touch-Fadenkreuz, Auszeiten), `SegmentChart`
+  (Tore je 10 Min, erzielt vs. kassiert), `PositionBars`, `ChartLegend`. Reines SVG/HTML, keine Chart-Bibliothek.
+
+## Daten in Komponenten
+- `useTrainerRepo()` → Repository je nach Modus (Supabase / lokal). Nie direkt `useSupabaseClient()` in Seiten.
+- `useTeam(id)` → `record`, `league`, `stats`, abgeleitet `games`, `played`, `upcoming`, `tableRow`, `season`,
+  `opponents`, `club`. Mehrfach aufrufbar (gleiche `useAsyncData`-Keys teilen die Daten).
+- `usePlayers(teams)` → `metaFor(team)` (Map nameKey → Infos), `get(team, name)`, `save(record)`.
+- Icons: Lucide (`i-lucide-*`), werden gebündelt (`icon.clientBundle.scan`) – neue Icons einfach verwenden.
+
+## Design-Regeln
+- Große Touch-Ziele, Listen statt breiter Tabellen, max. Breite `max-w-2xl`.
+- Ergebnis/Status nie nur über Farbe (S/U/N-Buchstaben, Icons bei Festspielen).
+- Zahlen `tabular`, deutsche Formatierung (`utils/format.ts`).
+- Dunkelmodus funktioniert über Nuxt-UI-Variablen (`--ui-bg`, `--ui-text-muted` …) – keine festen Grautöne verwenden.

@@ -1,0 +1,58 @@
+<script setup lang="ts">
+// Gegneranalyse: nächstes Duell (wann/wo), direkter Vergleich, Saison-Auswertung inkl. Spielerliste
+import { isPlayed } from '#shared'
+
+const route = useRoute()
+const id = String(route.params.id)
+const opponent = computed(() => decodeURIComponent(String(route.params.name)))
+const { name, league, stats } = useTeam(id)
+
+const season = computed(() => stats.data.value?.teams[opponent.value] ?? null)
+const table = computed(() => league.data.value?.table.find((r) => r.short === opponent.value) ?? null)
+const duels = computed(() =>
+  (league.data.value?.games ?? []).filter(
+    (g) => (g.home === name.value && g.guest === opponent.value) || (g.home === opponent.value && g.guest === name.value),
+  ),
+)
+const nextDuel = computed(() => duels.value.find((g) => !isPlayed(g)) ?? null)
+const pastDuels = computed(() => duels.value.filter(isPlayed))
+const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) => !isPlayed(g) && (g.home === opponent.value || g.guest === opponent.value)).slice(0, 3))
+</script>
+
+<template>
+  <div class="space-y-3">
+    <div class="flex items-center gap-3">
+      <div class="flex size-12 items-center justify-center rounded-xl bg-(--ui-bg) text-xl font-bold ring ring-(--ui-border)">{{ table?.rank ?? '–' }}</div>
+      <div class="min-w-0">
+        <h1 class="truncate text-xl font-bold">{{ opponent }}</h1>
+        <p v-if="table" class="text-sm text-(--ui-text-muted)">{{ table.team }} · {{ table.pointsPlus }}:{{ table.pointsMinus }} Punkte</p>
+      </div>
+    </div>
+
+    <NextGameCard v-if="nextDuel" :game="nextDuel" :team="name" />
+
+    <SectionCard v-if="pastDuels.length" title="Direkter Vergleich">
+      <div class="divide-y divide-(--ui-border)">
+        <GameRow v-for="g in pastDuels" :key="g.id" :game="g" :perspective="name" :to="`/teams/${id}/spiel/${g.id}`" />
+      </div>
+    </SectionCard>
+
+    <SeasonOverview v-if="season" :season="season" :team="opponent" />
+    <div v-else-if="stats.status.value === 'pending'" class="space-y-3">
+      <p class="text-center text-sm text-(--ui-text-muted)">Spielberichte werden ausgewertet …</p>
+      <USkeleton v-for="i in 3" :key="i" class="h-32 w-full rounded-2xl" />
+    </div>
+
+    <SectionCard v-if="season?.games.length" title="Ergebnisse">
+      <div class="divide-y divide-(--ui-border)">
+        <GameRow v-for="r in [...season.games].reverse()" :key="r.game.id" :game="r.game" :perspective="opponent" :to="`/teams/${id}/spiel/${r.game.id}`" />
+      </div>
+    </SectionCard>
+
+    <SectionCard v-if="opponentNext.length" title="Nächste Spiele des Gegners" description="Gut zum Scouten vor Ort">
+      <div class="divide-y divide-(--ui-border)">
+        <GameRow v-for="g in opponentNext" :key="g.id" :game="g" :perspective="opponent" />
+      </div>
+    </SectionCard>
+  </div>
+</template>

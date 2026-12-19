@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+/* Schrift lokal gebündelt (kein Abruf bei Google & Co., funktioniert offline) */
+@import "@fontsource-variable/inter";
+
+@theme static {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  /* Markenfarbe Orange (Ball im Logo #f28c28) */
+  --color-bank-50: #fff6ed;
+  --color-bank-100: #ffead4;
+  --color-bank-200: #fdd1a8;
+  --color-bank-300: #fbb071;
+  --color-bank-400: #f68c3a;
+  --color-bank-500: #f28c28;
+  --color-bank-600: #d9620c;
+  --color-bank-700: #b4490c;
+  --color-bank-800: #8f3a12;
+  --color-bank-900: #743212;
+  --color-bank-950: #3f1707;
+  /* Hallenblau aus dem Logo */
+  --color-court: #0b2545;
+  --color-court-line: #5aa9e6;
+}
+
+html, body {
+  overscroll-behavior-y: none;
+}
+.safe-top { padding-top: env(safe-area-inset-top); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* Diagrammfarben (geprüft mit dem Palette-Validator, hell + dunkel) */
+:root {
+  --viz-own: #e07a1f;
+  --viz-opp: #2f6fb0;
+  --viz-grid: #e2e8f0;
+}
+.dark {
+  --viz-own: #e07a1f;
+  --viz-opp: #3d86d0;
+  --viz-grid: #334155;
+}
