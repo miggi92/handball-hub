@@ -49,3 +49,13 @@ Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4
   `compact` = ausblendbare Leiste auf der Startseite (Merker in localStorage).
 - Manifest mit `id`, `scope`, `display: standalone`, Icons 192/512 + maskable. Prüfen: Chromium-CDP
   `Page.getInstallabilityErrors` (liefert aktuell keine Fehler).
+
+## Gegneranalyse als PDF teilen
+- Button „Als PDF teilen" auf `pages/teams/[id]/gegner/[name].vue` (sichtbar, sobald die Saison des Gegners ausgewertet ist).
+- Ablauf: `OpponentReport.build(...)` (shared, getestet) → `OpponentReportPdf` (jsPDF, nur per `import()` nachgeladen) →
+  `FileShare.share()`: Teilen-Menü des Handys (Web Share API mit Datei, z. B. WhatsApp), sonst Download.
+- Das PDF wird komplett im Browser gezeichnet (A4, Helvetica, Diagramme als Vektoren) – kein Server, keine Kosten.
+- Inhalt: Kopf, nächstes Duell, „Auf einen Blick", Vergleich, Punkteverlauf, Tore nach Spielphase, Form/Duelle,
+  Spieler:innen (inkl. Position/U21/Notizen vom Trainer), Tore nach Position. Farben wie in der App (wir orange, Gegner blau).
+- Neue Abschnitte: Daten in `shared/report/OpponentReport.ts`, Zeichnen in `app/services/OpponentReportPdf.ts`
+  (`title(text, sub, need)` hält Titel und Inhalt auf einer Seite).
