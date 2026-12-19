@@ -5,7 +5,7 @@ import { isPlayed } from '#shared'
 const route = useRoute()
 const id = String(route.params.id)
 const opponent = computed(() => decodeURIComponent(String(route.params.name)))
-const { name, league, stats } = useTeam(id)
+const { name, league, stats, season: ownSeason } = useTeam(id)
 
 const season = computed(() => stats.data.value?.teams[opponent.value] ?? null)
 const table = computed(() => league.data.value?.table.find((r) => r.short === opponent.value) ?? null)
@@ -37,6 +37,9 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
       </div>
     </SectionCard>
 
+    <OpponentComparison v-if="season && ownSeason" :own="ownSeason" :opp="season" :own-label="name" :opp-label="opponent" />
+
+    <h2 v-if="season" class="px-1 pt-2 text-sm font-semibold text-(--ui-text-muted)">Saison von {{ opponent }}</h2>
     <SeasonOverview v-if="season" :season="season" :team="opponent" />
     <div v-else-if="stats.status.value === 'pending'" class="space-y-3">
       <p class="text-center text-sm text-(--ui-text-muted)">Spielberichte werden ausgewertet …</p>
