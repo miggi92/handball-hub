@@ -1,6 +1,6 @@
 // Vertrag für die Daten eines Trainers (Mannschaften, Spielerinfos, Spielnotizen).
 // Zwei Umsetzungen: SupabaseTrainerRepository (mit Account) und LocalTrainerRepository (Demo, im Browser).
-import type { NotificationKind, Position, ShotChartInfo } from '#shared'
+import type { NotificationKind, Position, Shot, ShotChartInfo } from '#shared'
 
 export interface TeamRecord {
   id: string
@@ -37,13 +37,14 @@ export interface GameNoteRecord {
   notes: string | null
 }
 
-/** Foto eines Wurfbild-Bogens zu einem Gegner */
+/** Wurfbild zu einem Gegner: Foto des Bogens und/oder digital eingetragene Würfe */
 export interface ShotChartRecord extends ShotChartInfo {
   teamId: string // eigene Mannschaft
   opponent: string // Kurzname des Gegners
-  path: string // Storage-Pfad (Supabase) bzw. Data-URL (Demo)
-  width: number
-  height: number
+  path: string | null // Storage-Pfad (Supabase) bzw. Data-URL (Demo); null = ohne Foto
+  width: number | null
+  height: number | null
+  shots: Shot[]
 }
 
 export type NewShotChart = Omit<ShotChartRecord, 'id' | 'path' | 'createdAt'>
@@ -70,8 +71,10 @@ export interface TrainerRepository {
   saveGameNote(note: GameNoteRecord): Promise<void>
   /** Wurfbilder einer eigenen Mannschaft gegen einen Gegner */
   listShotCharts(teamId: string, opponent: string): Promise<ShotChartRecord[]>
-  /** Bild (bereits verkleinert, JPEG) speichern */
-  addShotChart(chart: NewShotChart, image: Blob): Promise<ShotChartRecord>
+  /** Wurfbild anlegen, optional mit Foto (bereits verkleinert, JPEG) */
+  addShotChart(chart: NewShotChart, image: Blob | null): Promise<ShotChartRecord>
+  /** Spiel, Datum, Notiz und Würfe ändern (das Foto bleibt) */
+  updateShotChart(chart: ShotChartRecord): Promise<ShotChartRecord>
   removeShotChart(chart: ShotChartRecord): Promise<void>
   /** Anzeige-URLs je Wurfbild-ID (bei Supabase signiert, 1 Stunde gültig) */
   shotChartUrls(charts: ShotChartRecord[]): Promise<Map<string, string>>

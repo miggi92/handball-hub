@@ -13,6 +13,7 @@ Bitte bei größeren Änderungen die passende Datei mitpflegen.
 | [analyse.md](analyse.md) | Definition aller Kennzahlen (Läufe, Über-/Unterzahl, Auszeit-Wirkung …) |
 | [festspielen.md](festspielen.md) | Einbindung der Festspielregeln aus dem Repo miggi92/Festspielen |
 | [benachrichtigungen.md](benachrichtigungen.md) | Push: Ablauf, Klassen, Konfiguration, Grenzen |
+| [wurfbilder.md](wurfbilder.md) | Wurfbilder: Datenmodell, Foto-Erkennung (Claude), Editor, PDF |
 | [roadmap.md](roadmap.md) | Offene Ideen |
 
 Kurzfassung für den Einstieg: `AGENTS.md` im Repo-Root.
