@@ -34,7 +34,8 @@ npm test
    (oder `supabase link` + `supabase db push`).
 2. **Auth** (Supabase → Authentication):
    - URL-Konfiguration: Site URL = deine Domain, Redirect URL = `https://<domain>/confirm`
-   - E-Mail-Template „Magic Link“: zusätzlich den Code `{{ .Token }}` ausgeben (für die Anmeldung per Code in der Home-Bildschirm-App)
+   - E-Mail-Templates „Confirm signup“ und „Magic Link“: Inhalt aus `supabase/templates/` übernehmen
+     (enthalten den Code `{{ .Token }}` für die Anmeldung in der Home-Bildschirm-App)
 3. **Vercel** (oder Netlify): Repo importieren, Framework „Nuxt“ wird erkannt. Umgebungsvariablen aus `.env.example` setzen:
    `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_KEY`, `NUXT_SUPABASE_SECRET_KEY`.
 4. **Push-Benachrichtigungen** (optional): `npx web-push generate-vapid-keys`, dann in Vercel
