@@ -1,7 +1,8 @@
 // Zeichnet die Gegneranalyse (OpponentReportModel) als A4-PDF mit jsPDF.
 // Nur Darstellung – Inhalte kommen fertig aus shared/report/OpponentReport.ts.
 import { jsPDF } from 'jspdf'
-import { ImageFit, OpponentReport, TeamComparison, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
+import { COURT_SVG, SHOT_COLORS } from '~/utils/shots'
+import { ImageFit, OpponentReport, SHOT_RESULTS, SHOT_ZONES, ShotGeometry, ShotStats, TeamComparison, type Shot, type ShotResult, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
 
 type RGB = [number, number, number]
 const C = {
@@ -31,10 +32,18 @@ export class OpponentReportPdf {
   private readonly doc = new jsPDF({ unit: 'mm', format: 'a4' })
   private y = PAGE.m
 
+  private readonly images: ReportImage[]
+  private readonly shots: Shot[]
+  private readonly roster: Map<string, string>
+
   constructor(
     private readonly m: OpponentReportModel,
-    private readonly images: ReportImage[] = [],
-  ) {}
+    extras: { images?: ReportImage[]; shots?: Shot[]; roster?: Map<string, string> } = {},
+  ) {
+    this.images = extras.images ?? []
+    this.shots = extras.shots ?? []
+    this.roster = extras.roster ?? new Map()
+  }
 
   render(): jsPDF {
     this.header()
@@ -46,6 +55,7 @@ export class OpponentReportPdf {
     this.games()
     this.players()
     this.positions()
+    this.shotAnalysis()
     this.shotCharts()
     this.footer()
     return this.doc
@@ -386,6 +396,138 @@ export class OpponentReportPdf {
     this.doc.setFont('helvetica', style)
     this.doc.setFontSize(size)
     this.doc.setTextColor(...color)
+  }
+
+  /** Digitale Würfe: Gesamtbild + Tabelle, danach ein kleines Feld je Rückennummer (wie der Papierbogen) */
+  private shotAnalysis() {
+    if (!this.shots.length) return
+    const d = this.doc
+    d.addPage()
+    this.y = PAGE.m + 4
+    const team = ShotStats.tally(this.shots)
+    this.title('Würfe ausgewertet', `${team.shots} Würfe · ${team.goals} Tore${team.quote != null ? ` (${team.quote} %)` : ''} · aus euren Wurfbildern`, 0)
+    this.shotLegend()
+    // links das Gesamtbild, rechts die Tabelle
+    const courtW = 78
+    const top = this.y
+    const courtH = this.court(PAGE.m, top, courtW, this.shots)
+    const rows = ShotStats.byPlayer(this.shots)
+    const x0 = PAGE.m + courtW + 6
+    const cols = [
+      { h: 'Nr', x: 0, align: 'left' as const },
+      { h: 'Name', x: 7, align: 'left' as const },
+      { h: 'Würfe', x: 52, align: 'right' as const },
+      { h: 'Tore', x: 62, align: 'right' as const },
+      { h: 'Quote', x: 74, align: 'right' as const },
+      { h: 'meist von', x: 77, align: 'left' as const },
+    ]
+    let y = top + 3
+    this.font(7.5, 'bold', C.muted)
+    for (const c of cols) d.text(c.h, x0 + c.x, y, { align: c.align })
+    y += 4.5
+    for (const r of rows.slice(0, 16)) {
+      this.font(8, 'normal', C.text)
+      d.text(r.nr, x0, y)
+      d.text(this.fit(this.roster.get(r.nr) ?? '–', 43), x0 + 7, y)
+      d.text(String(r.shots), x0 + 52, y, { align: 'right' })
+      this.font(8, 'bold', C.text)
+      d.text(String(r.goals), x0 + 62, y, { align: 'right' })
+      this.font(8, 'normal', C.text)
+      d.text(r.quote != null ? `${r.quote} %` : '–', x0 + 74, y, { align: 'right' })
+      d.text(this.fit(r.mainZone ? SHOT_ZONES[r.mainZone] : '–', PAGE.w - PAGE.m - x0 - 77), x0 + 77, y)
+      y += 4.4
+    }
+    this.y = Math.max(top + courtH, y) + 6
+
+    // kleines Feld je Rückennummer
+    const per = 3
+    const gap = 5
+    const w = (CONTENT_W - gap * (per - 1)) / per
+    const h = (w / COURT_SVG.viewBox.w) * COURT_SVG.viewBox.h + 7
+    rows.forEach((r, i) => {
+      const col = i % per
+      if (col === 0) this.ensure(h + 2)
+      const x = PAGE.m + col * (w + gap)
+      this.font(8.5, 'bold', C.text)
+      d.text(this.fit(`#${r.nr} ${this.roster.get(r.nr) ?? ''}`, w - 18), x, this.y + 3)
+      this.font(8, 'normal', C.muted)
+      d.text(`${r.goals}/${r.shots}`, x + w, this.y + 3, { align: 'right' })
+      this.court(x, this.y + 4.5, w, this.shots.filter((s) => s.nr === r.nr))
+      if (col === per - 1 || i === rows.length - 1) this.y += h + 2
+    })
+  }
+
+  private shotLegend() {
+    const d = this.doc
+    let x = PAGE.m
+    this.font(8, 'normal', C.muted)
+    for (const [k, label] of Object.entries(SHOT_RESULTS) as [ShotResult, string][]) {
+      d.setFillColor(...OpponentReportPdf.rgb(SHOT_COLORS[k]))
+      d.circle(x + 1.3, this.y - 1, 1.3, 'F')
+      d.text(label, x + 3.6, this.y)
+      x += d.getTextWidth(label) + 9
+    }
+    // Helvetica kennt ○/× nicht -> Kreis und Kreuz selbst zeichnen
+    d.setDrawColor(...C.muted)
+    d.setLineWidth(0.3)
+    d.circle(x + 1.1, this.y - 1, 1, 'S')
+    d.text('Tor', x + 3, this.y)
+    x += d.getTextWidth('Tor') + 6
+    d.line(x, this.y - 2, x + 2, this.y)
+    d.line(x, this.y, x + 2, this.y - 2)
+    d.text('kein Tor', x + 3, this.y)
+    this.y += 5
+  }
+
+  /** Spielfeld + Tor wie in der App zeichnen; gibt die Höhe in mm zurück */
+  private court(x0: number, y0: number, width: number, shots: Shot[]) {
+    const d = this.doc
+    const vb = COURT_SVG.viewBox
+    const k = width / vb.w
+    const X = (x: number) => x0 + (x - vb.x) * k
+    const Y = (y: number) => y0 + (y - vb.y) * k
+    const g = COURT_SVG.goal
+    d.setFillColor(...C.soft)
+    d.roundedRect(X(g.left - 3), Y(g.top - 2), (g.right - g.left + 6) * k, (g.bottom - g.top + 2) * k, 0.8, 0.8, 'F')
+    d.setFillColor(...C.white)
+    d.setDrawColor(...C.text)
+    d.setLineWidth(0.35)
+    d.rect(X(g.left), Y(g.top), (g.right - g.left) * k, (g.bottom - g.top) * k, 'FD')
+    d.setDrawColor(...C.muted)
+    d.setLineWidth(0.25)
+    d.lines([[0, -13 * k], [20 * k, 0], [0, 13 * k]], X(-10), Y(13), [1, 1], 'S')
+    const poly = (pts: { x: number; y: number }[]) => {
+      for (let i = 1; i < pts.length; i++) d.line(X(pts[i - 1]!.x), Y(pts[i - 1]!.y), X(pts[i]!.x), Y(pts[i]!.y))
+    }
+    poly(ShotGeometry.arc(6))
+    d.setLineDashPattern([0.8, 0.6], 0)
+    poly(ShotGeometry.arc(9))
+    d.setLineDashPattern([], 0)
+    d.line(X(-0.5), Y(7), X(0.5), Y(7))
+    for (const s of shots) {
+      const c = OpponentReportPdf.rgb(SHOT_COLORS[s.result])
+      const from = s.sevenM ? ShotGeometry.SEVEN_M : s
+      d.setDrawColor(...c)
+      d.setFillColor(...c)
+      d.setLineWidth(0.25)
+      d.circle(X(from.x), Y(from.y), 0.5, 'F')
+      if (s.gx == null || s.gy == null) continue
+      const t = COURT_SVG.toGoal(s.gx, s.gy)
+      d.line(X(from.x), Y(from.y), X(t.x), Y(t.y))
+      d.setLineWidth(0.35)
+      const r = Math.max(0.6, 0.25 * k)
+      if (s.result === 'goal') d.circle(X(t.x), Y(t.y), r, 'S')
+      else {
+        d.line(X(t.x) - r, Y(t.y) - r, X(t.x) + r, Y(t.y) + r)
+        d.line(X(t.x) - r, Y(t.y) + r, X(t.x) + r, Y(t.y) - r)
+      }
+    }
+    return vb.h * k
+  }
+
+  private static rgb(hex: string): RGB {
+    const n = Number.parseInt(hex.slice(1), 16)
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
   }
 
   /** Je Wurfbild eine Seite, Foto so groß wie möglich */

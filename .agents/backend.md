@@ -11,6 +11,8 @@
 | `GET /api/festspielen` | Festspielen-`data.json` durchgereicht | 30 min, SWR |
 | `GET/POST /api/cron/notify` | Push-Job (Bearer `CRON_SECRET`), siehe `benachrichtigungen.md` | – |
 | `POST /api/push/test` | Testnachricht an eigene Geräte (Login nötig) | – |
+| `POST /api/shot-charts/recognize` | Würfe aus Wurfbild-Foto erkennen (Claude; Login nötig), siehe `wurfbilder.md` | – |
+| `GET /api/shot-charts/status` | ob die Erkennung eingerichtet ist | – |
 
 - Caches über `defineCachedFunction` (Nitro-Storage, Standard: Speicher der Funktion). Auf Vercel pro Instanz;
   der wichtige, teure Teil (PDF-Parsing) ist zusätzlich dauerhaft in Supabase.
@@ -27,7 +29,7 @@
 
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
-Migrationen `init`, `game_notes_owner_index`, `push` und `shot_charts` sind dort eingespielt; Security-Advisor: nur der erwartete
+Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts` und `shot_entries` sind dort eingespielt; Security-Advisor: nur der erwartete
 Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key).
 
 | Tabelle | Inhalt | RLS |
@@ -37,7 +39,7 @@ Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server m
 | `game_notes` | Bewertung 1–5 + Notizen pro `(team_id, game_id)` | nur Eigentümer, Team muss eigenes sein |
 | `h4a_reports` | `sgid`, `parser_version`, `data` (jsonb) | lesen: angemeldet; schreiben: nur Secret Key |
 | `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
-| `shot_charts` | Fotos von Wurfbild-Bögen je `(team_id, opponent)`, optional `game_id`/`taken_on`, `notes`, `storage_path`, Bildmaße | nur Eigentümer, Team muss eigenes sein |
+| `shot_charts` | Wurfbilder je `(team_id, opponent)`: optional Foto (`storage_path`, Bildmaße), `shots` (jsonb, digitale Würfe), `game_id`/`taken_on`, `notes` | nur Eigentümer, Team muss eigenes sein |
 | `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
 
 Storage: privater Bucket `shot-charts` (max. 5 MB, JPEG/PNG/WebP), Pfad `<owner_id>/<id>.jpg`; Policies auf
@@ -56,6 +58,7 @@ Geprüft mit PGlite: Schema läuft durch, RLS trennt Nutzer, fremde Notizen/Cach
 | `NUXT_FESTSPIELEN_DATA_URL` | URL oder lokaler Pfad der Festspielen-`data.json` |
 | `NUXT_PUBLIC_DEMO=true` | Demo-Modus erzwingen |
 | `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `CRON_SECRET` | Push, siehe `benachrichtigungen.md` |
+| `NUXT_ANTHROPIC_API_KEY` | nur Server: Foto-Erkennung von Wurfbildern (ohne → ausgeblendet) |
 
 ## Hosting (Vercel)
 Projekt `trainerbank` im Team MGM12 (Hobby), Produktion: https://trainerbank-seven.vercel.app.

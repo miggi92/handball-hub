@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Gegneranalyse: nächstes Duell (wann/wo), direkter Vergleich, Saison-Auswertung inkl. Spielerliste
-import { OpponentReport, isPlayed } from '#shared'
+import { OpponentReport, ShotStats, isPlayed } from '#shared'
 import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
@@ -39,7 +39,8 @@ async function sharePdf() {
       today: new Date().toLocaleDateString('sv-SE'),
     })
     const [{ OpponentReportPdf }, images] = await Promise.all([import('~/services/OpponentReportPdf'), shotCharts.reportImages(league.data.value.games)])
-    const result = await new FileShare(new OpponentReportPdf(model, images).blob(), OpponentReport.fileName(model)).share(
+    const pdf = new OpponentReportPdf(model, { images, shots: shotCharts.allShots.value, roster: ShotStats.roster(season.value.players) })
+    const result = await new FileShare(pdf.blob(), OpponentReport.fileName(model)).share(
       `Gegneranalyse ${opponent.value}`,
       `Gegneranalyse ${opponent.value} – ${league.data.value.name}`,
     )
@@ -86,7 +87,7 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
 
     <OpponentComparison v-if="season && ownSeason" :own="ownSeason" :opp="season" :own-label="name" :opp-label="opponent" />
 
-    <ShotChartSection :team-id="id" :opponent="opponent" :games="league.data.value?.games ?? []" />
+    <ShotChartSection :team-id="id" :opponent="opponent" :games="league.data.value?.games ?? []" :players="season?.players ?? []" />
 
     <h2 v-if="season" class="px-1 pt-2 text-sm font-semibold text-(--ui-text-muted)">Saison von {{ opponent }}</h2>
     <SeasonOverview v-if="season" :season="season" :team="opponent" />

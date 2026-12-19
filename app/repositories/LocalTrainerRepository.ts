@@ -78,15 +78,29 @@ export class LocalTrainerRepository implements TrainerRepository {
   }
 
   async listShotCharts(teamId: string, opponent: string) {
-    return this.read().shotCharts.filter((c) => c.teamId === teamId && c.opponent === opponent)
+    // ältere Demo-Daten ohne shots-Feld
+    return this.read()
+      .shotCharts.filter((c) => c.teamId === teamId && c.opponent === opponent)
+      .map((c) => ({ ...c, shots: c.shots ?? [] }))
   }
 
-  async addShotChart(c: NewShotChart, image: Blob) {
+  async addShotChart(c: NewShotChart, image: Blob | null) {
     const s = this.read()
-    const chart: ShotChartRecord = { ...c, id: crypto.randomUUID(), path: await LocalTrainerRepository.dataUrl(image), createdAt: new Date().toISOString() }
+    const path = image ? await LocalTrainerRepository.dataUrl(image) : null
+    const chart: ShotChartRecord = { ...c, id: crypto.randomUUID(), path, createdAt: new Date().toISOString() }
     s.shotCharts.push(chart)
     this.write(s)
     return chart
+  }
+
+  async updateShotChart(c: ShotChartRecord) {
+    const s = this.read()
+    const old = s.shotCharts.find((x) => x.id === c.id)
+    if (!old) throw new Error('Wurfbild nicht gefunden')
+    const saved = { ...old, gameId: c.gameId, takenOn: c.takenOn, notes: c.notes, shots: c.shots }
+    s.shotCharts = s.shotCharts.map((x) => (x.id === c.id ? saved : x))
+    this.write(s)
+    return saved
   }
 
   async removeShotChart(c: ShotChartRecord) {
@@ -96,7 +110,7 @@ export class LocalTrainerRepository implements TrainerRepository {
   }
 
   async shotChartUrls(charts: ShotChartRecord[]) {
-    return new Map(charts.map((c) => [c.id, c.path]))
+    return new Map(charts.flatMap((c) => (c.path ? [[c.id, c.path] as const] : [])))
   }
 
   private static dataUrl(blob: Blob) {

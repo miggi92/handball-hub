@@ -16,12 +16,16 @@ export default defineNuxtConfig({
     vapidPrivateKey: '', // NUXT_VAPID_PRIVATE_KEY
     vapidSubject: 'mailto:admin@example.com', // NUXT_VAPID_SUBJECT (Kontakt für Push-Dienste)
     cronSecret: process.env.CRON_SECRET || '', // CRON_SECRET (Vercel) oder NUXT_CRON_SECRET
+    // Foto-Erkennung von Wurfbildern (Claude API); leer = Funktion ausgeblendet
+    anthropicApiKey: '', // NUXT_ANTHROPIC_API_KEY
     public: {
       vapidPublicKey: '', // NUXT_PUBLIC_VAPID_PUBLIC_KEY
       demo,
       defaultOg: 216, // Baden-Württembergischer Handball-Verband
     },
   },
+  // Bilderkennung kann bis zu ~2 Minuten dauern
+  nitro: { vercel: { functions: { maxDuration: 300 } } },
   supabase: {
     // Platzhalter im Demo-Modus, damit das Modul startet; es wird dann nicht benutzt
     url: supabaseUrl || 'http://localhost:54321',

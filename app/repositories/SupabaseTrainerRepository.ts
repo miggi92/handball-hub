@@ -41,7 +41,8 @@ export class SupabaseTrainerRepository implements TrainerRepository {
   async removeTeam(id: string) {
     // Bilder im Storage zuerst löschen – die Zeilen verschwinden per Cascade, die Dateien nicht
     const { data: charts } = await this.db.from('shot_charts').select('storage_path').eq('team_id', id)
-    if (charts?.length) await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove(charts.map((c) => c.storage_path))
+    const paths = (charts ?? []).flatMap((c) => (c.storage_path ? [c.storage_path] : []))
+    if (paths.length) await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove(paths)
     const { error } = await this.db.from('teams').delete().eq('id', id)
     if (error) throw error
   }
@@ -96,15 +97,18 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     return data.map(SupabaseTrainerRepository.toShotChart)
   }
 
-  async addShotChart(c: NewShotChart, image: Blob) {
-    const { data: auth } = await this.db.auth.getSession()
-    const uid = auth.session?.user.id
-    if (!uid) throw new Error('Nicht angemeldet')
+  async addShotChart(c: NewShotChart, image: Blob | null) {
     const id = crypto.randomUUID()
-    const path = `${uid}/${id}.jpg`
     const bucket = this.db.storage.from(SupabaseTrainerRepository.BUCKET)
-    const up = await bucket.upload(path, image, { contentType: image.type || 'image/jpeg', upsert: false })
-    if (up.error) throw up.error
+    let path: string | null = null
+    if (image) {
+      const { data: auth } = await this.db.auth.getSession()
+      const uid = auth.session?.user.id
+      if (!uid) throw new Error('Nicht angemeldet')
+      path = `${uid}/${id}.jpg`
+      const up = await bucket.upload(path, image, { contentType: image.type || 'image/jpeg', upsert: false })
+      if (up.error) throw up.error
+    }
     const { data, error } = await this.db
       .from('shot_charts')
       .insert({
@@ -117,28 +121,41 @@ export class SupabaseTrainerRepository implements TrainerRepository {
         storage_path: path,
         width: c.width,
         height: c.height,
+        shots: c.shots,
       })
       .select()
       .single()
     if (error) {
-      await bucket.remove([path])
+      if (path) await bucket.remove([path])
       throw error
     }
+    return SupabaseTrainerRepository.toShotChart(data)
+  }
+
+  async updateShotChart(c: ShotChartRecord) {
+    const { data, error } = await this.db
+      .from('shot_charts')
+      .update({ game_id: c.gameId, taken_on: c.takenOn, notes: c.notes, shots: c.shots })
+      .eq('id', c.id)
+      .select()
+      .single()
+    if (error) throw error
     return SupabaseTrainerRepository.toShotChart(data)
   }
 
   async removeShotChart(c: ShotChartRecord) {
     const { error } = await this.db.from('shot_charts').delete().eq('id', c.id)
     if (error) throw error
-    await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove([c.path])
+    if (c.path) await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove([c.path])
   }
 
   async shotChartUrls(charts: ShotChartRecord[]) {
-    if (!charts.length) return new Map<string, string>()
-    const { data, error } = await this.db.storage.from(SupabaseTrainerRepository.BUCKET).createSignedUrls(charts.map((c) => c.path), 3600)
+    const paths = charts.flatMap((c) => (c.path ? [c.path] : []))
+    if (!paths.length) return new Map<string, string>()
+    const { data, error } = await this.db.storage.from(SupabaseTrainerRepository.BUCKET).createSignedUrls(paths, 3600)
     if (error) throw error
     const byPath = new Map(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]))
-    return new Map(charts.flatMap((c) => (byPath.has(c.path) ? [[c.id, byPath.get(c.path)!] as const] : [])))
+    return new Map(charts.flatMap((c) => (c.path && byPath.has(c.path) ? [[c.id, byPath.get(c.path)!] as const] : [])))
   }
 
   async getPushSubscription(endpoint: string) {
@@ -200,6 +217,7 @@ export class SupabaseTrainerRepository implements TrainerRepository {
       path: r.storage_path,
       width: r.width,
       height: r.height,
+      shots: Array.isArray(r.shots) ? r.shots : [],
       createdAt: r.created_at,
     }
   }

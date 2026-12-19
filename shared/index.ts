@@ -19,3 +19,7 @@ export { TeamComparison, type ComparisonMetric, type PointsStep } from './analys
 export { OpponentReport, type OpponentReportModel, type OpponentReportInput, type ReportPlayer, type ReportGame } from './report/OpponentReport'
 export { ImageFit, type Size } from './media/ImageFit'
 export { ShotChartCatalog, type ShotChartInfo, type ShotChartEntry } from './shotcharts/ShotChartCatalog'
+export * from './shotcharts/types'
+export { ShotGeometry, type Point } from './shotcharts/ShotGeometry'
+export { ShotStats, type ShotTally, type PlayerShots } from './shotcharts/ShotStats'
+export { ShotSheetConverter, type RecognizedSheet, type ShotMark, type PixelBox, type PixelPoint } from './shotcharts/ShotSheetConverter'
