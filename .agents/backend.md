@@ -22,7 +22,10 @@
 - `ReportStore` – `get(sGID, labels)` / `getMany(items, concurrency)`; Reihenfolge Speicher → `h4a_reports` → h4a.
   Schreibt nur mit Secret Key (`NUXT_SUPABASE_SECRET_KEY`), sonst nur Speicher-Cache.
 
-## Supabase-Schema (`supabase/migrations/20261219000000_init.sql`)
+## Supabase-Schema (`supabase/migrations/`)
+Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
+Migrationen `init` und `game_notes_owner_index` sind dort eingespielt; Security-Advisor ohne Befund.
+
 | Tabelle | Inhalt | RLS |
 | --- | --- | --- |
 | `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | nur Eigentümer |
