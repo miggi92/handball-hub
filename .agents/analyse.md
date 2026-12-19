@@ -38,3 +38,9 @@ Auf der Gegnerseite („Wir im Vergleich“), Grundlage sind die `TeamSeason`-We
 - `pointsRace()`: kumulierte Punkte nach jedem Spiel (Sieg 2, Unentschieden 1) inkl. Gegner/Ergebnis für den Tooltip.
 Darstellung: `ComparisonBars`, `PointsRaceChart`, `SegmentChart` (Farben `--viz-own` / `--viz-opp`, Legende immer dabei).
 Touch: Tooltips verschwinden nur bei `pointerleave` mit Maus (Touch löst nach dem Tippen sonst sofort `pointerleave` aus).
+
+## Bericht für das PDF (`OpponentReport`)
+Bündelt alles für die teilbare Gegneranalyse in ein reines Datenmodell: Tabelle, nächstes Duell, direkte Duelle,
+Stichpunkte „Auf einen Blick" (`keyPoints`: Bilanz, Top-Werfer:innen, 7m, stärkste/schwächste Phase, Halbzeiten,
+Zeitstrafen inkl. Über-/Unterzahl, Linkshänder:innen), Vergleich (`TeamComparison`), Spielerliste (max. 18) mit
+Trainer-Infos. Zahlen im deutschen Format. Dateiname über `OpponentReport.fileName()`.

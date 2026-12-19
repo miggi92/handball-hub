@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Gegneranalyse: nächstes Duell (wann/wo), direkter Vergleich, Saison-Auswertung inkl. Spielerliste
-import { isPlayed } from '#shared'
+import { OpponentReport, isPlayed } from '#shared'
+import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -16,6 +17,40 @@ const duels = computed(() =>
 )
 const nextDuel = computed(() => duels.value.find((g) => !isPlayed(g)) ?? null)
 const pastDuels = computed(() => duels.value.filter(isPlayed))
+const { metaFor } = usePlayers(() => [opponent.value])
+const toast = useToast()
+
+// PDF wird erst beim Teilen gebaut; jsPDF lädt nur dann nach
+const sharing = ref(false)
+async function sharePdf() {
+  if (!season.value || !league.data.value) return
+  sharing.value = true
+  try {
+    const model = OpponentReport.build({
+      own: name.value,
+      opponent: opponent.value,
+      league: league.data.value.name,
+      ownSeason: ownSeason.value,
+      oppSeason: season.value,
+      table: table.value,
+      games: league.data.value.games,
+      meta: metaFor(opponent.value),
+      today: new Date().toLocaleDateString('sv-SE'),
+    })
+    const { OpponentReportPdf } = await import('~/services/OpponentReportPdf')
+    const result = await new FileShare(new OpponentReportPdf(model).blob(), OpponentReport.fileName(model)).share(
+      `Gegneranalyse ${opponent.value}`,
+      `Gegneranalyse ${opponent.value} – ${league.data.value.name}`,
+    )
+    if (result === 'downloaded') toast.add({ title: 'PDF heruntergeladen', color: 'success', icon: 'i-lucide-file-down' })
+  } catch (e) {
+    console.error(e)
+    toast.add({ title: 'PDF konnte nicht erstellt werden', color: 'error' })
+  } finally {
+    sharing.value = false
+  }
+}
+
 const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) => !isPlayed(g) && (g.home === opponent.value || g.guest === opponent.value)).slice(0, 3))
 </script>
 
@@ -28,6 +63,17 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
         <p v-if="table" class="text-sm text-(--ui-text-muted)">{{ table.team }} · {{ table.pointsPlus }}:{{ table.pointsMinus }} Punkte</p>
       </div>
     </div>
+
+    <UButton
+      v-if="season"
+      block
+      color="neutral"
+      variant="outline"
+      icon="i-lucide-share-2"
+      label="Als PDF teilen"
+      :loading="sharing"
+      @click="sharePdf"
+    />
 
     <NextGameCard v-if="nextDuel" :game="nextDuel" :team="name" />
 
