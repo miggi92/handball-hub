@@ -1,0 +1,120 @@
+<script setup lang="ts">
+// Spielanalyse: Ergebnis, automatische Bewertung, Verlauf, Phasen, Positionen, Spieler beider Teams, Notizen
+import { GameAnalyzer, GameInsights, H4A, PositionStats, type Side } from '#shared'
+
+const route = useRoute()
+const id = String(route.params.id)
+const gameId = String(route.params.gameId)
+const { name, league, record } = useTeam(id)
+
+const game = computed(() => league.data.value?.games.find((g) => g.id === gameId) ?? null)
+// Perspektive: eigene Mannschaft, sonst (Gegner gegen Gegner) die Heimmannschaft
+const side = computed<Side>(() => (game.value?.guest === name.value ? 'guest' : 'home'))
+const other = computed<Side>(() => (side.value === 'home' ? 'guest' : 'home'))
+const involved = computed(() => !!game.value && (game.value.home === name.value || game.value.guest === name.value))
+
+const { data: report, status, error } = useAsyncData(
+  `report-${gameId}`,
+  async () => (game.value?.reportId ? useH4a(record.value?.og).report(game.value.reportId, game.value.home, game.value.guest) : null),
+  { watch: [game] },
+)
+const analysis = computed(() => (report.value && game.value ? GameAnalyzer.analyze(report.value, { home: game.value.home, guest: game.value.guest }) : null))
+const insights = computed(() => (analysis.value ? GameInsights.for(analysis.value, side.value) : []))
+
+const teams = computed(() => (game.value ? [game.value.home, game.value.guest] : []))
+const { metaFor, get, save } = usePlayers(teams)
+const shown = ref<Side>('home')
+watch(side, (s) => (shown.value = s), { immediate: true })
+const shownTeam = computed(() => (game.value ? game.value[shown.value] : ''))
+const shownMeta = computed(() => metaFor(shownTeam.value))
+const positions = computed(() => (analysis.value ? PositionStats.compute(analysis.value[shown.value].players, shownMeta.value) : []))
+
+const editing = ref<string | null>(null)
+const drawerOpen = ref(false)
+const editRecord = computed(() => (editing.value ? get(shownTeam.value, editing.value) : null))
+function edit(n: string) {
+  editing.value = n
+  drawerOpen.value = true
+}
+const compare = computed(() => {
+  const a = analysis.value
+  if (!a) return []
+  const o = a[side.value]
+  const g = a[other.value]
+  return [
+    { label: 'Feldtore', own: o.fieldGoals, opp: g.fieldGoals },
+    { label: '7m', own: `${o.sevenMGoals}/${o.sevenMAttempts}`, opp: `${g.sevenMGoals}/${g.sevenMAttempts}` },
+    { label: 'Verwarnungen', own: o.warnings, opp: g.warnings },
+    { label: '2 Minuten', own: o.twoMin, opp: g.twoMin },
+    { label: 'Disqualifikation', own: o.disq, opp: g.disq },
+    { label: 'Auszeiten', own: o.timeouts.length, opp: g.timeouts.length },
+    { label: 'Höchste Führung', own: o.maxLead, opp: g.maxLead },
+    { label: 'Bester Lauf', own: o.bestRun?.goals ?? 0, opp: g.bestRun?.goals ?? 0 },
+  ]
+})
+</script>
+
+<template>
+  <div v-if="game" class="space-y-3">
+    <div class="rounded-2xl bg-(--color-court) p-4 text-white">
+      <p class="text-xs text-white/70">{{ fmtDateLong(game.date) }} · {{ game.time }} Uhr · {{ game.venue.name }}, {{ game.venue.town }}</p>
+      <div class="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
+        <p class="text-sm font-semibold" :class="game.home === name && 'text-bank-400'">{{ game.home }}</p>
+        <p class="tabular text-3xl font-extrabold">{{ game.homeGoals }}:{{ game.guestGoals }}</p>
+        <p class="text-sm font-semibold" :class="game.guest === name && 'text-bank-400'">{{ game.guest }}</p>
+      </div>
+      <p v-if="game.homeHalftime != null" class="tabular mt-1 text-center text-xs text-white/70">Halbzeit {{ game.homeHalftime }}:{{ game.guestHalftime }}<template v-if="report?.spectators"> · {{ report.spectators }} Zuschauer</template></p>
+      <a v-if="game.reportId" :href="H4A.reportUrl(game.reportId)" target="_blank" rel="noopener" class="mt-2 block text-center text-xs text-white/70 underline">Original-Spielbericht (PDF)</a>
+    </div>
+
+    <USkeleton v-if="status === 'pending'" class="h-48 w-full rounded-2xl" />
+    <UAlert v-else-if="!game.reportId" color="neutral" icon="i-lucide-file-x" title="Kein Spielbericht" description="Für dieses Spiel liegt bei handball4all (noch) kein Spielbericht vor." />
+    <UAlert v-else-if="error" color="error" title="Spielbericht konnte nicht geladen werden" :description="error.message" />
+
+    <template v-if="analysis">
+      <SectionCard :title="involved ? 'Bewertung' : `Bewertung aus Sicht ${game[side]}`">
+        <InsightList :items="insights" />
+      </SectionCard>
+
+      <SectionCard v-if="analysis.hasEvents" title="Spielverlauf" :description="`${analysis.leadChanges} Führungswechsel · ${analysis.ties}× Gleichstand`">
+        <ScoreFlowChart :analysis="analysis" :side="side" :own-label="game[side]" :opp-label="game[other]" />
+      </SectionCard>
+
+      <SectionCard title="Vergleich">
+        <table class="tabular w-full text-sm">
+          <thead class="text-xs text-(--ui-text-muted)">
+            <tr><th class="py-1 text-left font-normal" /><th class="py-1 text-right font-semibold">{{ game[side] }}</th><th class="py-1 text-right font-semibold">{{ game[other] }}</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in compare" :key="c.label" class="border-t border-(--ui-border)">
+              <td class="py-1.5 text-(--ui-text-muted)">{{ c.label }}</td>
+              <td class="py-1.5 text-right font-semibold">{{ c.own }}</td>
+              <td class="py-1.5 text-right">{{ c.opp }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </SectionCard>
+
+      <SectionCard v-if="analysis.hasEvents" title="Tore nach Spielphase">
+        <SegmentChart :goals-for="analysis[side].segments" :goals-against="analysis[other].segments" :for-label="game[side]" :against-label="game[other]" />
+      </SectionCard>
+
+      <SectionCard title="Spieler">
+        <UTabs v-model="shown" :items="[{ label: game.home, value: 'home' }, { label: game.guest, value: 'guest' }]" :content="false" size="sm" class="mb-3" />
+        <p class="mb-1 text-xs font-medium text-(--ui-text-muted)">Tore nach Position</p>
+        <PositionBars :stats="positions" class="mb-4" />
+        <PlayerStatsList :players="analysis[shown].players" :meta="shownMeta" @edit="edit" />
+        <p v-if="analysis[shown].officials.length" class="mt-3 text-xs text-(--ui-text-muted)">
+          Offizielle: {{ analysis[shown].officials.map((o) => `${o.role}: ${o.name}`).join(' · ') }}
+        </p>
+      </SectionCard>
+    </template>
+
+    <SectionCard v-if="involved" title="Deine Notizen">
+      <GameNotes :team-id="id" :game-id="gameId" />
+    </SectionCard>
+
+    <PlayerEditDrawer v-model:open="drawerOpen" :player="editRecord" :save="save" />
+  </div>
+  <USkeleton v-else class="h-40 w-full rounded-2xl" />
+</template>

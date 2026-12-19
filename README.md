@@ -1,1 +1,45 @@
-# handball-hub
+<p align="center"><img src="brand/logo-wordmark.png" alt="Trainerbank" width="420"></p>
+
+# Trainerbank
+
+Die Handy-App für Handball-Trainer: alles über die eigene Mannschaft und die Gegner der Liga –
+automatisch aus den Spielplänen und Spielberichten von [handball4all](https://www.handball4all.de).
+
+- **Mehrere Mannschaften** pro Account (Verband → Bezirk → Liga → Mannschaft wählen)
+- **Übersicht**: nächstes Spiel mit Halle und Navigation, Tabelle, Form, letzte Ergebnisse
+- **Gegneranalyse**: Termine, direkter Vergleich, Bilanz Heim/Auswärts, Torschützenliste, 7m-Quote, Zeitstrafen,
+  Über-/Unterzahl, Tore nach Spielphase und Position, nächste Spiele des Gegners zum Scouten
+- **Spielanalyse** abgeschlossener Spiele: automatische Bewertung, Spielverlauf, Läufe, Auszeit-Wirkung,
+  Vergleich, Spieler beider Mannschaften, eigene Bewertung + Notizen
+- **Spielerinfos** für eigene und gegnerische Spieler: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen
+- **Festspielen**: Festspiel-Status aller Spielerinnen (Regeln + Daten aus dem Festspielen-Projekt, U21 berücksichtigt)
+
+## Technik
+
+Nuxt 4 · Nuxt UI 4 · Supabase (Login per E-Mail-Link/Code, Postgres mit Row Level Security) · Vercel/Netlify.
+Details und Entscheidungen: [`.agents/`](.agents/README.md).
+
+## Lokal starten
+
+```bash
+npm install
+npm run dev     # http://localhost:3000 – ohne .env im Demo-Modus (kein Login, Daten im Browser)
+npm test
+```
+
+## Einrichten (Produktion)
+
+1. **Supabase-Projekt** anlegen (Region EU), dann die Migration ausführen:
+   SQL-Editor → Inhalt von `supabase/migrations/20261219000000_init.sql` ausführen
+   (oder `supabase link` + `supabase db push`).
+2. **Auth** (Supabase → Authentication):
+   - URL-Konfiguration: Site URL = deine Domain, Redirect URL = `https://<domain>/confirm`
+   - E-Mail-Template „Magic Link“: zusätzlich den Code `{{ .Token }}` ausgeben (für die Anmeldung per Code in der Home-Bildschirm-App)
+3. **Vercel** (oder Netlify): Repo importieren, Framework „Nuxt“ wird erkannt. Umgebungsvariablen aus `.env.example` setzen:
+   `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_KEY`, `NUXT_SUPABASE_SECRET_KEY`.
+4. Auf dem Handy öffnen → „Zum Home-Bildschirm“.
+
+## Datenquelle
+
+Öffentliche Schnittstelle von handball4all (`spo.handball4all.de`). Spielberichte werden einmal geparst und in
+Supabase gecacht. Format und Stolperfallen: [`.agents/h4a-datenquelle.md`](.agents/h4a-datenquelle.md).
