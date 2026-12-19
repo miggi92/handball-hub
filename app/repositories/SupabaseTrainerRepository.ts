@@ -1,9 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { GameNoteRecord, NewTeam, PlayerRecord, PushSubscriptionRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { GameNoteRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
-/** Speichert in Supabase (Tabellen teams, players, game_notes; RLS: nur eigene Zeilen). */
+/** Speichert in Supabase (Tabellen teams, players, game_notes, shot_charts + Bucket shot-charts; RLS: nur eigene Zeilen). */
 export class SupabaseTrainerRepository implements TrainerRepository {
   readonly kind = 'supabase' as const
+  private static readonly BUCKET = 'shot-charts'
 
   constructor(private readonly db: SupabaseClient) {}
 
@@ -38,6 +39,9 @@ export class SupabaseTrainerRepository implements TrainerRepository {
   }
 
   async removeTeam(id: string) {
+    // Bilder im Storage zuerst löschen – die Zeilen verschwinden per Cascade, die Dateien nicht
+    const { data: charts } = await this.db.from('shot_charts').select('storage_path').eq('team_id', id)
+    if (charts?.length) await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove(charts.map((c) => c.storage_path))
     const { error } = await this.db.from('teams').delete().eq('id', id)
     if (error) throw error
   }
@@ -86,6 +90,57 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     if (error) throw error
   }
 
+  async listShotCharts(teamId: string, opponent: string) {
+    const { data, error } = await this.db.from('shot_charts').select('*').eq('team_id', teamId).eq('opponent', opponent)
+    if (error) throw error
+    return data.map(SupabaseTrainerRepository.toShotChart)
+  }
+
+  async addShotChart(c: NewShotChart, image: Blob) {
+    const { data: auth } = await this.db.auth.getSession()
+    const uid = auth.session?.user.id
+    if (!uid) throw new Error('Nicht angemeldet')
+    const id = crypto.randomUUID()
+    const path = `${uid}/${id}.jpg`
+    const bucket = this.db.storage.from(SupabaseTrainerRepository.BUCKET)
+    const up = await bucket.upload(path, image, { contentType: image.type || 'image/jpeg', upsert: false })
+    if (up.error) throw up.error
+    const { data, error } = await this.db
+      .from('shot_charts')
+      .insert({
+        id,
+        team_id: c.teamId,
+        opponent: c.opponent,
+        game_id: c.gameId,
+        taken_on: c.takenOn,
+        notes: c.notes,
+        storage_path: path,
+        width: c.width,
+        height: c.height,
+      })
+      .select()
+      .single()
+    if (error) {
+      await bucket.remove([path])
+      throw error
+    }
+    return SupabaseTrainerRepository.toShotChart(data)
+  }
+
+  async removeShotChart(c: ShotChartRecord) {
+    const { error } = await this.db.from('shot_charts').delete().eq('id', c.id)
+    if (error) throw error
+    await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove([c.path])
+  }
+
+  async shotChartUrls(charts: ShotChartRecord[]) {
+    if (!charts.length) return new Map<string, string>()
+    const { data, error } = await this.db.storage.from(SupabaseTrainerRepository.BUCKET).createSignedUrls(charts.map((c) => c.path), 3600)
+    if (error) throw error
+    const byPath = new Map(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]))
+    return new Map(charts.flatMap((c) => (byPath.has(c.path) ? [[c.id, byPath.get(c.path)!] as const] : [])))
+  }
+
   async getPushSubscription(endpoint: string) {
     const { data, error } = await this.db.from('push_subscriptions').select('*').eq('endpoint', endpoint).maybeSingle()
     if (error) throw error
@@ -130,6 +185,21 @@ export class SupabaseTrainerRepository implements TrainerRepository {
       teamName: r.team_name,
       club: r.club,
       season: r.season,
+      createdAt: r.created_at,
+    }
+  }
+
+  private static toShotChart(r: any): ShotChartRecord {
+    return {
+      id: r.id,
+      teamId: r.team_id,
+      opponent: r.opponent,
+      gameId: r.game_id,
+      takenOn: r.taken_on,
+      notes: r.notes,
+      path: r.storage_path,
+      width: r.width,
+      height: r.height,
       createdAt: r.created_at,
     }
   }

@@ -1,9 +1,10 @@
-import type { GameNoteRecord, NewTeam, PlayerRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { GameNoteRecord, NewShotChart, NewTeam, PlayerRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
 interface Store {
   teams: TeamRecord[]
   players: PlayerRecord[]
   notes: GameNoteRecord[]
+  shotCharts: ShotChartRecord[]
 }
 
 /** Demo-Modus: alles im localStorage des Browsers, ohne Account. */
@@ -13,14 +14,21 @@ export class LocalTrainerRepository implements TrainerRepository {
 
   private read(): Store {
     try {
-      return { teams: [], players: [], notes: [], ...JSON.parse(localStorage.getItem(LocalTrainerRepository.KEY) || '{}') }
+      return { teams: [], players: [], notes: [], shotCharts: [], ...JSON.parse(localStorage.getItem(LocalTrainerRepository.KEY) || '{}') }
     } catch {
-      return { teams: [], players: [], notes: [] }
+      return { teams: [], players: [], notes: [], shotCharts: [] }
     }
   }
 
   private write(s: Store) {
-    localStorage.setItem(LocalTrainerRepository.KEY, JSON.stringify(s))
+    try {
+      localStorage.setItem(LocalTrainerRepository.KEY, JSON.stringify(s))
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
+        throw new Error('Speicher im Browser ist voll – im Demo-Modus passen nur wenige Bilder. Mit Account gibt es das Limit nicht.')
+      }
+      throw e
+    }
   }
 
   async listTeams() {
@@ -43,6 +51,7 @@ export class LocalTrainerRepository implements TrainerRepository {
     const s = this.read()
     s.teams = s.teams.filter((t) => t.id !== id)
     s.notes = s.notes.filter((n) => n.teamId !== id)
+    s.shotCharts = s.shotCharts.filter((c) => c.teamId !== id)
     this.write(s)
   }
 
@@ -66,6 +75,37 @@ export class LocalTrainerRepository implements TrainerRepository {
     const s = this.read()
     s.notes = [...s.notes.filter((x) => !(x.teamId === n.teamId && x.gameId === n.gameId)), n]
     this.write(s)
+  }
+
+  async listShotCharts(teamId: string, opponent: string) {
+    return this.read().shotCharts.filter((c) => c.teamId === teamId && c.opponent === opponent)
+  }
+
+  async addShotChart(c: NewShotChart, image: Blob) {
+    const s = this.read()
+    const chart: ShotChartRecord = { ...c, id: crypto.randomUUID(), path: await LocalTrainerRepository.dataUrl(image), createdAt: new Date().toISOString() }
+    s.shotCharts.push(chart)
+    this.write(s)
+    return chart
+  }
+
+  async removeShotChart(c: ShotChartRecord) {
+    const s = this.read()
+    s.shotCharts = s.shotCharts.filter((x) => x.id !== c.id)
+    this.write(s)
+  }
+
+  async shotChartUrls(charts: ShotChartRecord[]) {
+    return new Map(charts.map((c) => [c.id, c.path]))
+  }
+
+  private static dataUrl(blob: Blob) {
+    return new Promise<string>((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(blob)
+    })
   }
 
   // Demo-Modus: ohne Server-Konto keine Push-Benachrichtigungen

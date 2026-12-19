@@ -59,3 +59,13 @@ Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4
   Spieler:innen (inkl. Position/U21/Notizen vom Trainer), Tore nach Position. Farben wie in der App (wir orange, Gegner blau).
 - Neue Abschnitte: Daten in `shared/report/OpponentReport.ts`, Zeichnen in `app/services/OpponentReportPdf.ts`
   (`title(text, sub, need)` hält Titel und Inhalt auf einer Seite).
+
+## Wurfbilder (Fotos)
+- Abschnitt „Wurfbilder" auf der Gegnerseite (`components/shotcharts/ShotChartSection.vue`): Galerie, Button „Foto"
+  (Kamera oder Galerie), Formular im Bottom-Sheet (`ShotChartUpload`: Spiel des Gegners zuordnen – Vorauswahl letztes
+  Spiel – oder Datum, Notiz), Vollbild mit Tipp-Zoom und Löschen (`ShotChartViewer`).
+- `useShotCharts(teamId, opponent)` lädt Liste + Anzeige-URLs; `ImageCompressor` verkleinert vor dem Upload
+  (JPEG, längste Seite 2200 px; Demo-Modus 1400 px, weil localStorage nur ~5 MB hat).
+- Sortierung/Beschriftung in `shared/shotcharts/ShotChartCatalog.ts`, Maße in `shared/media/ImageFit.ts` (getestet).
+- Im PDF hängt jedes Wurfbild als eigene Seite hinten an (`OpponentReportPdf`, `ReportImage`).
+- Idee für später: Würfe digital antippen (Position + Torecke) statt Foto → Auswertung je Spielerin.
