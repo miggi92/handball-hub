@@ -1,7 +1,7 @@
 // Zeichnet die Gegneranalyse (OpponentReportModel) als A4-PDF mit jsPDF.
 // Nur Darstellung – Inhalte kommen fertig aus shared/report/OpponentReport.ts.
 import { jsPDF } from 'jspdf'
-import { OpponentReport, TeamComparison, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
+import { ImageFit, OpponentReport, TeamComparison, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
 
 type RGB = [number, number, number]
 const C = {
@@ -17,11 +17,24 @@ const C = {
 const PAGE = { w: 210, h: 297, m: 14 }
 const CONTENT_W = PAGE.w - 2 * PAGE.m
 
+/** Foto eines Wurfbild-Bogens für den Anhang */
+export interface ReportImage {
+  title: string
+  date: string // YYYY-MM-DD
+  notes: string | null
+  dataUrl: string // JPEG als Data-URL
+  width: number
+  height: number
+}
+
 export class OpponentReportPdf {
   private readonly doc = new jsPDF({ unit: 'mm', format: 'a4' })
   private y = PAGE.m
 
-  constructor(private readonly m: OpponentReportModel) {}
+  constructor(
+    private readonly m: OpponentReportModel,
+    private readonly images: ReportImage[] = [],
+  ) {}
 
   render(): jsPDF {
     this.header()
@@ -33,6 +46,7 @@ export class OpponentReportPdf {
     this.games()
     this.players()
     this.positions()
+    this.shotCharts()
     this.footer()
     return this.doc
   }
@@ -372,6 +386,26 @@ export class OpponentReportPdf {
     this.doc.setFont('helvetica', style)
     this.doc.setFontSize(size)
     this.doc.setTextColor(...color)
+  }
+
+  /** Je Wurfbild eine Seite, Foto so groß wie möglich */
+  private shotCharts() {
+    const d = this.doc
+    for (const img of this.images) {
+      d.addPage()
+      this.y = PAGE.m + 4
+      this.title('Wurfbild', `${OpponentReportPdf.date(img.date)} · ${img.title}`, 0)
+      let top = this.y
+      if (img.notes) {
+        this.font(9, 'normal', C.text)
+        const lines = d.splitTextToSize(img.notes, CONTENT_W) as string[]
+        d.text(lines.slice(0, 4), PAGE.m, top + 1)
+        top += Math.min(lines.length, 4) * 4.2 + 2
+      }
+      const box = { width: CONTENT_W, height: PAGE.h - 16 - top }
+      const size = ImageFit.contain({ width: img.width, height: img.height }, box, true)
+      d.addImage(img.dataUrl, 'JPEG', PAGE.m + (CONTENT_W - size.width) / 2, top, size.width, size.height, undefined, 'FAST')
+    }
   }
 
   /** Text auf Breite kürzen (mit …) */

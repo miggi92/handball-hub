@@ -18,6 +18,7 @@ const duels = computed(() =>
 const nextDuel = computed(() => duels.value.find((g) => !isPlayed(g)) ?? null)
 const pastDuels = computed(() => duels.value.filter(isPlayed))
 const { metaFor } = usePlayers(() => [opponent.value])
+const shotCharts = useShotCharts(id, opponent)
 const toast = useToast()
 
 // PDF wird erst beim Teilen gebaut; jsPDF lädt nur dann nach
@@ -37,8 +38,8 @@ async function sharePdf() {
       meta: metaFor(opponent.value),
       today: new Date().toLocaleDateString('sv-SE'),
     })
-    const { OpponentReportPdf } = await import('~/services/OpponentReportPdf')
-    const result = await new FileShare(new OpponentReportPdf(model).blob(), OpponentReport.fileName(model)).share(
+    const [{ OpponentReportPdf }, images] = await Promise.all([import('~/services/OpponentReportPdf'), shotCharts.reportImages(league.data.value.games)])
+    const result = await new FileShare(new OpponentReportPdf(model, images).blob(), OpponentReport.fileName(model)).share(
       `Gegneranalyse ${opponent.value}`,
       `Gegneranalyse ${opponent.value} – ${league.data.value.name}`,
     )
@@ -84,6 +85,8 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
     </SectionCard>
 
     <OpponentComparison v-if="season && ownSeason" :own="ownSeason" :opp="season" :own-label="name" :opp-label="opponent" />
+
+    <ShotChartSection :team-id="id" :opponent="opponent" :games="league.data.value?.games ?? []" />
 
     <h2 v-if="season" class="px-1 pt-2 text-sm font-semibold text-(--ui-text-muted)">Saison von {{ opponent }}</h2>
     <SeasonOverview v-if="season" :season="season" :team="opponent" />

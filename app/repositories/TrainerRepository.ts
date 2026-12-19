@@ -1,6 +1,6 @@
 // Vertrag für die Daten eines Trainers (Mannschaften, Spielerinfos, Spielnotizen).
 // Zwei Umsetzungen: SupabaseTrainerRepository (mit Account) und LocalTrainerRepository (Demo, im Browser).
-import type { NotificationKind, Position } from '#shared'
+import type { NotificationKind, Position, ShotChartInfo } from '#shared'
 
 export interface TeamRecord {
   id: string
@@ -37,6 +37,17 @@ export interface GameNoteRecord {
   notes: string | null
 }
 
+/** Foto eines Wurfbild-Bogens zu einem Gegner */
+export interface ShotChartRecord extends ShotChartInfo {
+  teamId: string // eigene Mannschaft
+  opponent: string // Kurzname des Gegners
+  path: string // Storage-Pfad (Supabase) bzw. Data-URL (Demo)
+  width: number
+  height: number
+}
+
+export type NewShotChart = Omit<ShotChartRecord, 'id' | 'path' | 'createdAt'>
+
 /** Web-Push-Abo eines Geräts inkl. Einstellungen je Ereignistyp */
 export interface PushSubscriptionRecord {
   endpoint: string
@@ -57,6 +68,13 @@ export interface TrainerRepository {
   savePlayer(player: PlayerRecord): Promise<PlayerRecord>
   getGameNote(teamId: string, gameId: string): Promise<GameNoteRecord | null>
   saveGameNote(note: GameNoteRecord): Promise<void>
+  /** Wurfbilder einer eigenen Mannschaft gegen einen Gegner */
+  listShotCharts(teamId: string, opponent: string): Promise<ShotChartRecord[]>
+  /** Bild (bereits verkleinert, JPEG) speichern */
+  addShotChart(chart: NewShotChart, image: Blob): Promise<ShotChartRecord>
+  removeShotChart(chart: ShotChartRecord): Promise<void>
+  /** Anzeige-URLs je Wurfbild-ID (bei Supabase signiert, 1 Stunde gültig) */
+  shotChartUrls(charts: ShotChartRecord[]): Promise<Map<string, string>>
   /** Push-Abos (nur mit Account; im Demo-Modus gibt es keine Benachrichtigungen) */
   getPushSubscription(endpoint: string): Promise<PushSubscriptionRecord | null>
   savePushSubscription(sub: PushSubscriptionRecord): Promise<void>

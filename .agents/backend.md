@@ -27,7 +27,7 @@
 
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
-Migrationen `init`, `game_notes_owner_index` und `push` sind dort eingespielt; Security-Advisor: nur der erwartete
+Migrationen `init`, `game_notes_owner_index`, `push` und `shot_charts` sind dort eingespielt; Security-Advisor: nur der erwartete
 Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key).
 
 | Tabelle | Inhalt | RLS |
@@ -37,7 +37,12 @@ Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server m
 | `game_notes` | Bewertung 1–5 + Notizen pro `(team_id, game_id)` | nur Eigentümer, Team muss eigenes sein |
 | `h4a_reports` | `sgid`, `parser_version`, `data` (jsonb) | lesen: angemeldet; schreiben: nur Secret Key |
 | `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
+| `shot_charts` | Fotos von Wurfbild-Bögen je `(team_id, opponent)`, optional `game_id`/`taken_on`, `notes`, `storage_path`, Bildmaße | nur Eigentümer, Team muss eigenes sein |
 | `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
+
+Storage: privater Bucket `shot-charts` (max. 5 MB, JPEG/PNG/WebP), Pfad `<owner_id>/<id>.jpg`; Policies auf
+`storage.objects` erlauben Lesen/Hochladen/Löschen nur im eigenen Ordner. Anzeige über signierte URLs (1 h).
+Beim Löschen einer Mannschaft entfernt `SupabaseTrainerRepository.removeTeam` zuerst die Dateien (Cascade löscht nur Zeilen).
 
 `owner_id` hat Default `auth.uid()` – Inserts aus der App setzen ihn nicht selbst.
 Positionen: `TW, LA, RL, RM, RR, RA, KM` (identisch zu `shared/analysis/positions.ts`).
