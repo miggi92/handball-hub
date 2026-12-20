@@ -23,7 +23,8 @@ const analysis = computed(() => (report.value && game.value ? GameAnalyzer.analy
 const insights = computed(() => (analysis.value ? GameInsights.for(analysis.value, side.value) : []))
 
 const teams = computed(() => (game.value ? [game.value.home, game.value.guest] : []))
-const { metaFor, get, save } = usePlayers(teams)
+const { metaFor, get, save, canEdit } = usePlayers(teams)
+const { access } = useTeamAccess(id)
 const shown = ref<Side>('home')
 watch(side, (s) => (shown.value = s), { immediate: true })
 const shownTeam = computed(() => (game.value ? game.value[shown.value] : ''))
@@ -48,7 +49,7 @@ async function sharePdf() {
   if (!g) return
   sharing.value = true
   try {
-    const note = involved.value ? await repo.getGameNote(id, gameId) : null
+    const note = involved.value && access.value.notes ? await repo.getGameNote(id, gameId) : null
     const model = GameReport.build({
       game: g,
       league: league.data.value?.name ?? '',
@@ -134,14 +135,14 @@ async function sharePdf() {
         <UTabs v-model="shown" :items="[{ label: game.home, value: 'home' }, { label: game.guest, value: 'guest' }]" :content="false" size="sm" class="mb-3" />
         <p class="mb-1 text-xs font-medium text-(--ui-text-muted)">Tore nach Position</p>
         <PositionBars :stats="positions" class="mb-4" />
-        <PlayerStatsList :players="analysis[shown].players" :meta="shownMeta" @edit="edit" />
+        <PlayerStatsList :players="analysis[shown].players" :meta="shownMeta" :editable="canEdit" @edit="edit" />
         <p v-if="analysis[shown].officials.length" class="mt-3 text-xs text-(--ui-text-muted)">
           Offizielle: {{ analysis[shown].officials.map((o) => `${o.role}: ${o.name}`).join(' · ') }}
         </p>
       </SectionCard>
     </template>
 
-    <SectionCard v-if="involved" title="Deine Notizen">
+    <SectionCard v-if="involved && access.notes" :title="access.role === 'owner' ? 'Deine Notizen' : 'Notizen des Trainerteams'">
       <GameNotes :team-id="id" :game-id="gameId" />
     </SectionCard>
 

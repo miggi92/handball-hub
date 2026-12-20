@@ -66,3 +66,11 @@ Neue Entscheidungen unten anhängen (Datum, Entscheidung, Grund, verworfene Alte
 ### Schrift und Icons lokal gebündelt
 - Inter über `@fontsource-variable/inter`, Lucide-Icons über `@iconify-json/lucide` + `icon.clientBundle`.
   Kein Abruf externer Dienste zur Build- oder Laufzeit (Datenschutz, offline, robuste CI).
+
+### Teilen: Rollen pro Mannschaft, Einladung per Link
+- Rollen: Trainer:in (wer die Mannschaft angelegt hat), Co-Trainer:in (sieht/bearbeitet alles), Spieler:in (liest,
+  erfasst Wurfbilder, sieht keine Notizen/Spielerinfos) – so vom Nutzer gewünscht.
+- Einladungslinks statt E-Mail-Einladungen: in die WhatsApp-Gruppe schicken, mehrfach nutzbar, 14 Tage gültig,
+  jederzeit löschbar. Kein eigener Mail-Versand nötig.
+- Spielerinfos bleiben am Account des Trainers (nicht an der Mannschaft): sie gelten vereinsübergreifend auch für
+  Gegner in mehreren Ligen. Co-Trainer:innen pflegen sie über `coaches_for` mit.

@@ -2,7 +2,8 @@
 // Rücksprung aus dem Anmelde-Link
 definePageMeta({ layout: false })
 const user = useSupabaseUser()
-watch(user, (u) => u && navigateTo('/'), { immediate: true })
+const target = useSupabaseCookieRedirect().pluck() || '/'
+watch(user, (u) => u && navigateTo(target), { immediate: true })
 </script>
 
 <template>

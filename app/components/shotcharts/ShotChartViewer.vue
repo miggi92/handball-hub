@@ -9,6 +9,8 @@ const props = defineProps<{
   url: string | null
   roster: Map<string, string>
   canRecognize: boolean
+  /** darf bearbeiten/löschen (eigenes Wurfbild oder Trainer:in/Co) */
+  canEdit: boolean
   recognizing: boolean
   remove: (c: ShotChartRecord) => Promise<void>
 }>()
@@ -54,12 +56,12 @@ async function del() {
         <template v-if="tab === 'shots'">
           <ShotSummary v-if="hasShots" :shots="entry.chart.shots" :roster="roster" />
           <p v-else class="rounded-xl bg-(--ui-bg-elevated) p-4 text-center text-sm text-(--ui-text-muted)">
-            Noch keine Würfe eingetragen.<template v-if="url && canRecognize"> Lass sie aus dem Foto erkennen oder trag sie selbst ein.</template>
+            Noch keine Würfe eingetragen.<template v-if="canEdit && url && canRecognize"> Lass sie aus dem Foto erkennen oder trag sie selbst ein.</template>
           </p>
-          <UFormField v-if="url && canRecognize" label="Zeichen auf dem Bogen" description="Gilt für „Aus Foto erkennen“.">
+          <UFormField v-if="canEdit && url && canRecognize" label="Zeichen auf dem Bogen" description="Gilt für „Aus Foto erkennen“.">
             <USelect v-model="goalMark" :items="GOAL_MARK_ITEMS" class="w-full" />
           </UFormField>
-          <div class="flex flex-wrap gap-2">
+          <div v-if="canEdit" class="flex flex-wrap gap-2">
             <UButton icon="i-lucide-pencil" @click="emit('edit', entry.chart)">{{ hasShots ? 'Würfe bearbeiten' : 'Würfe eintragen' }}</UButton>
             <UButton v-if="url && canRecognize" variant="soft" icon="i-lucide-scan-text" :loading="recognizing" @click="emit('recognize', entry.chart)">
               Aus Foto erkennen
@@ -81,7 +83,7 @@ async function del() {
         </template>
 
         <p v-if="entry.chart.notes" class="whitespace-pre-line text-sm">{{ entry.chart.notes }}</p>
-        <div class="flex gap-2 border-t border-(--ui-border) pt-3">
+        <div v-if="canEdit" class="flex gap-2 border-t border-(--ui-border) pt-3">
           <UButton v-if="!confirm" color="error" variant="soft" icon="i-lucide-trash-2" @click="confirm = true">Wurfbild löschen</UButton>
           <template v-else>
             <UButton color="error" icon="i-lucide-trash-2" :loading="busy" @click="del">Wirklich löschen</UButton>

@@ -9,6 +9,9 @@ const { charts, urls, allShots, status, canRecognize, add, update, remove, recog
 const entries = computed(() => ShotChartCatalog.entries(charts.value, props.games))
 const roster = computed(() => ShotStats.roster(props.players))
 const toast = useToast()
+// eigene Wurfbilder darf jede:r bearbeiten, fremde nur Trainer:in und Co-Trainer:innen
+const { access, me } = useTeamAccess(() => props.teamId)
+const canEdit = (c: ShotChartRecord | null | undefined) => !!c && access.value.editShotChart(c.ownerId, me.value)
 
 // --- Neues Wurfbild (Foto oder selbst eintragen)
 const input = ref<HTMLInputElement | null>(null)
@@ -140,6 +143,7 @@ const showAll = ref(false)
       :url="current ? urls.get(current.chart.id) ?? null : null"
       :roster="roster"
       :can-recognize="canRecognize"
+      :can-edit="canEdit(current?.chart)"
       :recognizing="!!current && recognizing === current.chart.id"
       :remove="remove"
       @edit="editFromViewer"

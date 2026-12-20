@@ -10,6 +10,10 @@ interface TeamRow {
   league_id: number
   team_name: string
 }
+interface MemberRow {
+  team_id: string
+  user_id: string
+}
 interface SubscriptionRow {
   id: string
   owner_id: string
@@ -57,9 +61,15 @@ export class NotificationJob {
 
   async run(): Promise<JobReport> {
     const report: JobReport = { leagues: 0, changes: 0, messages: 0, sent: 0, removed: 0, errors: [] }
-    const [teams, subs] = await Promise.all([this.select<TeamRow>('teams', 'id, owner_id, og, league_id, team_name'), this.select<SubscriptionRow>('push_subscriptions', '*')])
-    const owners = new Set(subs.map((s) => s.owner_id))
-    const relevant = teams.filter((t) => owners.has(t.owner_id)) // nur Trainer mit mindestens einem Gerät
+    const [teams, members, subs] = await Promise.all([
+      this.select<TeamRow>('teams', 'id, owner_id, og, league_id, team_name'),
+      this.select<MemberRow>('team_members', 'team_id, user_id'),
+      this.select<SubscriptionRow>('push_subscriptions', '*'),
+    ])
+    // Empfänger je Mannschaft: Trainer:in + Mitglieder (geteilte Mannschaften)
+    this.recipients = new Map(teams.map((t) => [t.id, [t.owner_id, ...members.filter((m) => m.team_id === t.id).map((m) => m.user_id)]]))
+    const withDevice = new Set(subs.map((s) => s.owner_id))
+    const relevant = teams.filter((t) => this.recipients.get(t.id)!.some((u) => withDevice.has(u))) // nur mit mindestens einem Gerät
     const byLeague = new Map<string, TeamRow[]>()
     for (const t of relevant) {
       const key = `${t.og}-${t.league_id}`
@@ -93,7 +103,9 @@ export class NotificationJob {
     return report
   }
 
-  /** Nachrichten je Trainer (owner_id) für eine Liga; speichert den neuen Snapshot */
+  private recipients = new Map<string, string[]>()
+
+  /** Nachrichten je Nutzer für eine Liga; speichert den neuen Snapshot */
   private async checkLeague(og: number, leagueId: number, teams: TeamRow[], report: JobReport) {
     const now = this.now()
     const league = await this.h4a.league(og, leagueId)
@@ -109,7 +121,8 @@ export class NotificationJob {
     for (const t of teams) {
       const team = { id: t.id, teamName: t.team_name }
       const list = [...NotificationComposer.changes(team, changes), ...NotificationComposer.reminders(team, due)]
-      if (list.length) messages.set(t.owner_id, [...(messages.get(t.owner_id) ?? []), ...list])
+      if (!list.length) continue
+      for (const user of this.recipients.get(t.id) ?? [t.owner_id]) messages.set(user, [...(messages.get(user) ?? []), ...list])
     }
 
     const { error: saveError } = await this.db.from('league_snapshots').upsert({

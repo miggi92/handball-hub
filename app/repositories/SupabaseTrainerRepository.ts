@@ -1,23 +1,32 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { GameNoteRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { MemberRole } from '#shared'
+import type { GameNoteRecord, InviteInfo, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
-/** Speichert in Supabase (Tabellen teams, players, game_notes, shot_charts + Bucket shot-charts; RLS: nur eigene Zeilen). */
+/** Speichert in Supabase (teams, team_members, team_invites, players, game_notes, shot_charts + Bucket shot-charts). RLS regelt, wer was sieht. */
 export class SupabaseTrainerRepository implements TrainerRepository {
   readonly kind = 'supabase' as const
   private static readonly BUCKET = 'shot-charts'
 
   constructor(private readonly db: SupabaseClient) {}
 
+  async currentUserId() {
+    const { data } = await this.db.auth.getSession()
+    return data.session?.user.id ?? null
+  }
+
+  // eigene und geteilte Mannschaften; die eigene Rolle steht in team_members
+  private static readonly TEAM_SELECT = '*, team_members(user_id, role)'
+
   async listTeams() {
-    const { data, error } = await this.db.from('teams').select('*').order('created_at')
-    if (error) throw error
-    return data.map(SupabaseTrainerRepository.toTeam)
+    const [uid, res] = await Promise.all([this.currentUserId(), this.db.from('teams').select(SupabaseTrainerRepository.TEAM_SELECT).order('created_at')])
+    if (res.error) throw res.error
+    return res.data.map((r) => SupabaseTrainerRepository.toTeam(r, uid))
   }
 
   async getTeam(id: string) {
-    const { data, error } = await this.db.from('teams').select('*').eq('id', id).maybeSingle()
-    if (error) throw error
-    return data ? SupabaseTrainerRepository.toTeam(data) : null
+    const [uid, res] = await Promise.all([this.currentUserId(), this.db.from('teams').select(SupabaseTrainerRepository.TEAM_SELECT).eq('id', id).maybeSingle()])
+    if (res.error) throw res.error
+    return res.data ? SupabaseTrainerRepository.toTeam(res.data, uid) : null
   }
 
   async addTeam(t: NewTeam) {
@@ -35,7 +44,7 @@ export class SupabaseTrainerRepository implements TrainerRepository {
       .select()
       .single()
     if (error) throw error
-    return SupabaseTrainerRepository.toTeam(data)
+    return SupabaseTrainerRepository.toTeam(data, data.owner_id)
   }
 
   async removeTeam(id: string) {
@@ -47,18 +56,23 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     if (error) throw error
   }
 
-  async listPlayers(clubs: string[]) {
+  async listPlayers(clubs: string[], owner?: string | null) {
     if (!clubs.length) return []
-    const { data, error } = await this.db.from('players').select('*').in('club', clubs)
+    // ohne owner nur die eigenen (Co-Trainer:innen sehen per RLS auch fremde)
+    const ownerId = owner ?? (await this.currentUserId())
+    if (!ownerId) return []
+    const { data, error } = await this.db.from('players').select('*').in('club', clubs).eq('owner_id', ownerId)
     if (error) throw error
     return data.map(SupabaseTrainerRepository.toPlayer)
   }
 
-  async savePlayer(p: PlayerRecord) {
+  async savePlayer(p: PlayerRecord, owner?: string | null) {
+    const ownerId = owner ?? (await this.currentUserId())
     const { data, error } = await this.db
       .from('players')
       .upsert(
         {
+          owner_id: ownerId,
           club: p.club,
           name: p.name,
           name_key: p.nameKey,
@@ -144,9 +158,10 @@ export class SupabaseTrainerRepository implements TrainerRepository {
   }
 
   async removeShotChart(c: ShotChartRecord) {
+    // Foto zuerst: die Storage-Policy für fremde Fotos prüft über die noch vorhandene Zeile
+    if (c.path) await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove([c.path])
     const { error } = await this.db.from('shot_charts').delete().eq('id', c.id)
     if (error) throw error
-    if (c.path) await this.db.storage.from(SupabaseTrainerRepository.BUCKET).remove([c.path])
   }
 
   async shotChartUrls(charts: ShotChartRecord[]) {
@@ -156,6 +171,54 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     if (error) throw error
     const byPath = new Map(data.filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]))
     return new Map(charts.flatMap((c) => (c.path && byPath.has(c.path) ? [[c.id, byPath.get(c.path)!] as const] : [])))
+  }
+
+  async listMembers(teamId: string) {
+    const { data, error } = await this.db.from('team_members').select('*').eq('team_id', teamId).order('created_at')
+    if (error) throw error
+    return data.map(
+      (r): MemberRecord => ({ userId: r.user_id, role: r.role, name: r.name, email: r.email, createdAt: r.created_at }),
+    )
+  }
+
+  async updateMemberRole(teamId: string, userId: string, role: MemberRole) {
+    const { error } = await this.db.from('team_members').update({ role }).eq('team_id', teamId).eq('user_id', userId)
+    if (error) throw error
+  }
+
+  async removeMember(teamId: string, userId: string) {
+    const { error } = await this.db.from('team_members').delete().eq('team_id', teamId).eq('user_id', userId)
+    if (error) throw error
+  }
+
+  async listInvites(teamId: string) {
+    const { data, error } = await this.db.from('team_invites').select('*').eq('team_id', teamId).gt('expires_at', new Date().toISOString()).order('created_at')
+    if (error) throw error
+    return data.map(SupabaseTrainerRepository.toInvite)
+  }
+
+  async createInvite(teamId: string, role: MemberRole) {
+    const { data, error } = await this.db.from('team_invites').insert({ team_id: teamId, role }).select().single()
+    if (error) throw error
+    return SupabaseTrainerRepository.toInvite(data)
+  }
+
+  async removeInvite(id: string) {
+    const { error } = await this.db.from('team_invites').delete().eq('id', id)
+    if (error) throw error
+  }
+
+  async inviteInfo(token: string) {
+    const { data, error } = await this.db.rpc('invite_info', { p_token: token })
+    if (error) throw error
+    const r = (data as any[])?.[0]
+    return r ? ({ teamName: r.team_name, leagueName: r.league_name, role: r.role, expired: r.expired } satisfies InviteInfo) : null
+  }
+
+  async acceptInvite(token: string, name: string) {
+    const { data, error } = await this.db.rpc('accept_invite', { p_token: token, p_name: name })
+    if (error) throw new Error(error.message)
+    return String(data)
   }
 
   async getPushSubscription(endpoint: string) {
@@ -192,7 +255,12 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     if (error) throw error
   }
 
-  private static toTeam(r: any): TeamRecord {
+  private static toInvite(r: any): InviteRecord {
+    return { id: r.id, token: r.token, role: r.role, expiresAt: r.expires_at }
+  }
+
+  private static toTeam(r: any, uid: string | null): TeamRecord {
+    const member = (r.team_members ?? []).find((m: any) => m.user_id === uid)
     return {
       id: r.id,
       og: r.og,
@@ -203,6 +271,8 @@ export class SupabaseTrainerRepository implements TrainerRepository {
       club: r.club,
       season: r.season,
       createdAt: r.created_at,
+      role: r.owner_id === uid ? 'owner' : (member?.role ?? 'player'),
+      ownerId: r.owner_id,
     }
   }
 
@@ -219,6 +289,7 @@ export class SupabaseTrainerRepository implements TrainerRepository {
       height: r.height,
       shots: Array.isArray(r.shots) ? r.shots : [],
       createdAt: r.created_at,
+      ownerId: r.owner_id,
     }
   }
 

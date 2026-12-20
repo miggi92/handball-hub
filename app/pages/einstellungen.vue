@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { TEAM_ROLES } from '#shared'
+import type { TeamRecord } from '~/repositories/TrainerRepository'
+
 const demo = useRuntimeConfig().public.demo
 const repo = useTrainerRepo()
 const toast = useToast()
@@ -11,11 +14,18 @@ const modeItems = [
   { label: 'Dunkel', value: 'dark' },
 ]
 
-async function remove(id: string, name: string) {
-  if (!confirm(`${name} entfernen? Deine Notizen zu den Spielen werden gelöscht.`)) return
-  await repo.removeTeam(id)
+async function remove(t: TeamRecord) {
+  if (t.role !== 'owner') {
+    // geteilte Mannschaft: nur austreten
+    const me = await repo.currentUserId()
+    if (!me || !confirm(`${t.teamName} verlassen? Du siehst sie danach nicht mehr.`)) return
+    await repo.removeMember(t.id, me)
+  } else {
+    if (!confirm(`${t.teamName} entfernen? Notizen und Wurfbilder werden gelöscht – auch für alle, mit denen du sie teilst.`)) return
+    await repo.removeTeam(t.id)
+  }
   await refresh()
-  toast.add({ title: `${name} entfernt` })
+  toast.add({ title: `${t.teamName} entfernt` })
 }
 async function logout() {
   await useSupabaseClient().auth.signOut()
@@ -39,9 +49,9 @@ async function logout() {
           <li v-for="t in teams" :key="t.id" class="flex items-center gap-2 py-2">
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium">{{ t.teamName }}</p>
-              <p class="truncate text-xs text-(--ui-text-muted)">{{ t.leagueName }} {{ t.season }}</p>
+              <p class="truncate text-xs text-(--ui-text-muted)">{{ t.leagueName }} {{ t.season }}<template v-if="t.role !== 'owner'"> · {{ TEAM_ROLES[t.role] }}</template></p>
             </div>
-            <UButton color="error" variant="ghost" icon="i-lucide-trash-2" :aria-label="`${t.teamName} entfernen`" @click="remove(t.id, t.teamName)" />
+            <UButton color="error" variant="ghost" :icon="t.role === 'owner' ? 'i-lucide-trash-2' : 'i-lucide-log-out'" :aria-label="`${t.teamName} ${t.role === 'owner' ? 'entfernen' : 'verlassen'}`" @click="remove(t)" />
           </li>
         </ul>
         <UButton to="/teams/new" variant="soft" icon="i-lucide-plus" class="mt-2">Mannschaft hinzufügen</UButton>

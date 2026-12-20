@@ -4,7 +4,7 @@ import { NotificationJob } from '../server/services/NotificationJob'
 
 // Minimaler Ersatz für den Supabase-Client: nur die Aufrufe, die der Job nutzt
 class FakeDb {
-  tables: Record<string, any[]> = { teams: [], push_subscriptions: [], league_snapshots: [] }
+  tables: Record<string, any[]> = { teams: [], team_members: [], push_subscriptions: [], league_snapshots: [] }
   from(table: string) {
     const rows = this.tables[table]!
     const filters: [string, unknown][] = []
@@ -66,5 +66,15 @@ describe('NotificationJob', () => {
     await job.run()
     expect(sent.filter(([e]) => e === 'e1')).toEqual([]) // s1 hat Verlegungen abgeschaltet
     expect(sent.filter(([e]) => e === 'gone')).toHaveLength(1)
+  })
+
+  test('Mitglieder geteilter Mannschaften bekommen die Nachrichten auch', async () => {
+    const { db, league, sent, job } = setup([game()])
+    db.tables.team_members!.push({ team_id: 't1', user_id: 'u2' })
+    db.tables.push_subscriptions!.push({ id: 's3', owner_id: 'u2', endpoint: 'co', p256dh: 'k', auth: 'a', notify_results: true, notify_changes: true, notify_reminders: true })
+    await job.run()
+    league.games = [game({ homeGoals: 20, guestGoals: 24 })]
+    await job.run()
+    expect(sent.filter(([e]) => e === 'co').map(([, m]) => m.title)).toEqual(['Sieg: TV Musterstadt – SU Beispielh. 2 20:24'])
   })
 })

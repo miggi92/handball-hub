@@ -1,4 +1,4 @@
-import type { GameNoteRecord, NewShotChart, NewTeam, PlayerRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { GameNoteRecord, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
 interface Store {
   teams: TeamRecord[]
@@ -31,17 +31,29 @@ export class LocalTrainerRepository implements TrainerRepository {
     }
   }
 
+  private static readonly USER = 'local'
+
+  async currentUserId() {
+    return LocalTrainerRepository.USER
+  }
+
+  // Demo-Daten ohne Rolle: immer Trainer:in
+  private static team(t: TeamRecord): TeamRecord {
+    return { ...t, role: 'owner', ownerId: LocalTrainerRepository.USER }
+  }
+
   async listTeams() {
-    return this.read().teams
+    return this.read().teams.map(LocalTrainerRepository.team)
   }
 
   async getTeam(id: string) {
-    return this.read().teams.find((t) => t.id === id) ?? null
+    const t = this.read().teams.find((t) => t.id === id)
+    return t ? LocalTrainerRepository.team(t) : null
   }
 
   async addTeam(t: NewTeam) {
     const s = this.read()
-    const team: TeamRecord = { ...t, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
+    const team: TeamRecord = { ...t, id: crypto.randomUUID(), createdAt: new Date().toISOString(), role: 'owner', ownerId: LocalTrainerRepository.USER }
     s.teams.push(team)
     this.write(s)
     return team
@@ -81,13 +93,13 @@ export class LocalTrainerRepository implements TrainerRepository {
     // ältere Demo-Daten ohne shots-Feld
     return this.read()
       .shotCharts.filter((c) => c.teamId === teamId && c.opponent === opponent)
-      .map((c) => ({ ...c, shots: c.shots ?? [] }))
+      .map((c) => ({ ...c, shots: c.shots ?? [], ownerId: LocalTrainerRepository.USER }))
   }
 
   async addShotChart(c: NewShotChart, image: Blob | null) {
     const s = this.read()
     const path = image ? await LocalTrainerRepository.dataUrl(image) : null
-    const chart: ShotChartRecord = { ...c, id: crypto.randomUUID(), path, createdAt: new Date().toISOString() }
+    const chart: ShotChartRecord = { ...c, id: crypto.randomUUID(), path, createdAt: new Date().toISOString(), ownerId: LocalTrainerRepository.USER }
     s.shotCharts.push(chart)
     this.write(s)
     return chart
@@ -120,6 +132,35 @@ export class LocalTrainerRepository implements TrainerRepository {
       r.onerror = () => reject(r.error)
       r.readAsDataURL(blob)
     })
+  }
+
+  // Demo-Modus: Teilen braucht Accounts
+  async listMembers(): Promise<MemberRecord[]> {
+    return []
+  }
+  async listInvites(): Promise<InviteRecord[]> {
+    return []
+  }
+  async inviteInfo() {
+    return null
+  }
+  async updateMemberRole(): Promise<void> {
+    throw LocalTrainerRepository.noSharing()
+  }
+  async removeMember(): Promise<void> {
+    throw LocalTrainerRepository.noSharing()
+  }
+  async createInvite(): Promise<InviteRecord> {
+    throw LocalTrainerRepository.noSharing()
+  }
+  async removeInvite(): Promise<void> {
+    throw LocalTrainerRepository.noSharing()
+  }
+  async acceptInvite(): Promise<string> {
+    throw LocalTrainerRepository.noSharing()
+  }
+  private static noSharing() {
+    return new Error('Teilen gibt es nur mit Account')
   }
 
   // Demo-Modus: ohne Server-Konto keine Push-Benachrichtigungen
