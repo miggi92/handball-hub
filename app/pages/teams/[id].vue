@@ -13,14 +13,24 @@ const tabs = computed(() => [
   { label: 'Festspielen', to: `${base.value}/festspielen`, icon: 'i-lucide-lock' },
 ])
 // Detailseiten (Spiel, einzelner Gegner) zeigen einen Zurück-Pfeil statt der Reiter
-const detail = computed(() => /\/(spiel\/|gegner\/.+)/.test(route.path))
-const back = computed(() => (route.path.includes('/gegner/') ? `${base.value}/gegner` : route.path.includes('/spiel/') ? `${base.value}/spiele` : '/'))
+const detail = computed(() => /\/(spiel\/|gegner\/.+|teilen$)/.test(route.path))
+const back = computed(() => (route.path.endsWith('/teilen') ? base.value : route.path.includes('/gegner/') ? `${base.value}/gegner` : route.path.includes('/spiel/') ? `${base.value}/spiele` : '/'))
 const isActive = (t: { to: string; exact?: boolean }) => (t.exact ? route.path === t.to : route.path.startsWith(t.to))
 </script>
 
 <template>
   <div>
     <AppHeader :title="record?.teamName ?? 'Mannschaft'" :subtitle="league.data.value?.name ?? record?.leagueName" :back="back">
+      <template v-if="record && !route.path.endsWith('/teilen')" #actions>
+        <UButton
+          :to="`${base}/teilen`"
+          :icon="record.role === 'owner' ? 'i-lucide-user-plus' : 'i-lucide-users'"
+          color="neutral"
+          variant="ghost"
+          class="text-white hover:bg-white/10"
+          :aria-label="record.role === 'owner' ? 'Mannschaft teilen' : 'Mitglieder'"
+        />
+      </template>
       <template v-if="!detail" #bottom>
         <nav class="mx-auto flex max-w-2xl gap-1 overflow-x-auto px-2 pb-2 [scrollbar-width:none]">
           <NuxtLink

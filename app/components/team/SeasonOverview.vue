@@ -3,7 +3,7 @@
 import { PositionStats, type TeamSeason } from '#shared'
 
 const props = defineProps<{ season: TeamSeason; team: string }>()
-const { metaFor, get, save } = usePlayers(() => [props.team])
+const { metaFor, get, save, canEdit } = usePlayers(() => [props.team])
 const meta = computed(() => metaFor(props.team))
 const positions = computed(() => PositionStats.compute(props.season.players, meta.value))
 const s = computed(() => props.season)
@@ -47,7 +47,7 @@ function edit(name: string) {
     </SectionCard>
 
     <SectionCard title="Torschützen & Strafen" :description="`${n} von ${s.played} Spielen mit Spielbericht`">
-      <PlayerStatsList :players="s.players" :meta="meta" season @edit="edit" />
+      <PlayerStatsList :players="s.players" :meta="meta" season :editable="canEdit" @edit="edit" />
     </SectionCard>
 
     <PlayerEditDrawer v-model:open="drawerOpen" :player="editRecord" :save="save" />

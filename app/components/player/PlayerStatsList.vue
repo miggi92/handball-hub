@@ -3,7 +3,7 @@
 import type { PlayerLine, PlayerMeta, SeasonPlayer } from '#shared'
 
 type Row = PlayerLine & Partial<Pick<SeasonPlayer, 'games'>>
-const props = defineProps<{ players: Row[]; meta: Map<string, PlayerMeta>; season?: boolean }>()
+const props = withDefaults(defineProps<{ players: Row[]; meta: Map<string, PlayerMeta>; season?: boolean; editable?: boolean }>(), { editable: true })
 const emit = defineEmits<{ edit: [name: string] }>()
 
 const sort = ref<'goals' | 'sevenM' | 'penalties' | 'name'>('goals')
@@ -28,12 +28,12 @@ const sortItems = [
 <template>
   <div>
     <div class="mb-2 flex items-center justify-between gap-2">
-      <p class="text-xs text-(--ui-text-muted)">Antippen, um Position, Jahrgang usw. zu ergänzen</p>
+      <p class="text-xs text-(--ui-text-muted)">{{ editable ? 'Antippen, um Position, Jahrgang usw. zu ergänzen' : '' }}</p>
       <USelect v-model="sort" :items="sortItems" size="xs" class="w-28" />
     </div>
     <ul class="divide-y divide-(--ui-border)">
       <li v-for="p in sorted" :key="p.key">
-        <button type="button" class="flex w-full items-center gap-3 py-2 text-left active:bg-(--ui-bg-elevated)" @click="emit('edit', p.name)">
+        <button type="button" class="flex w-full items-center gap-3 py-2 text-left active:bg-(--ui-bg-elevated)" @click="editable && emit('edit', p.name)">
           <span class="tabular w-7 shrink-0 text-center text-sm font-semibold text-(--ui-text-muted)">{{ p.nr }}</span>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-sm font-medium">{{ p.name }}</span>

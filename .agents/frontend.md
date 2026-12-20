@@ -74,3 +74,13 @@ Foto hochladen (optional automatisch erkennen) oder Würfe selbst eintragen – 
 `/_nuxt/builds/latest.json` (beim Zurückkehren in die App und alle 30 Min.; Datei ist „immutable“ gecacht → Cache-Buster
 + `no-store`). Bei neuer Version Toast „Neue Version verfügbar“ mit „Neu laden“. Wichtig für die installierte App, die im
 Hintergrund weiterläuft. Icons, die nur in `.ts` vorkommen, in `nuxt.config.ts` unter `icon.clientBundle.icons` eintragen.
+
+## Teilen
+- Seite `pages/teams/[id]/teilen.vue` (Symbol oben rechts im Mannschaftskopf): Trainer:in erzeugt Einladungslinks
+  (Co-Trainer:in / Spieler:innen, per Teilen-Menü oder Zwischenablage über `LinkShare`), sieht/ändert Mitglieder;
+  Mitglieder sehen die Liste und können austreten. Einladung: `pages/einladung/[token].vue` (nach dem Login geht es
+  dank `saveRedirectToCookie` zurück dorthin).
+- `useTeamAccess(id)` liefert `TeamAccess` (Rolle) und die eigene User-ID. Ausgeblendet für Spieler:innen:
+  Spielnotizen, Bearbeiten von Spielerinfos (`PlayerStatsList :editable`), fremde Wurfbilder bearbeiten/löschen.
+- `usePlayers` liest/schreibt Spielerinfos des Eigentümers der aktuellen Mannschaft (`useNuxtData('team-<id>')`).
+- Demo-Modus: immer Trainer:in, Teilen nur mit Account.

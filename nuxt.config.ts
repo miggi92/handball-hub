@@ -31,7 +31,8 @@ export default defineNuxtConfig({
     url: supabaseUrl || 'http://localhost:54321',
     key: process.env.NUXT_PUBLIC_SUPABASE_KEY || process.env.SUPABASE_KEY || 'demo',
     redirect: !demo,
-    redirectOptions: { login: '/login', callback: '/confirm', exclude: ['/login', '/confirm'] },
+    // saveRedirectToCookie: nach dem Login zurück zur ursprünglichen Seite (z. B. Einladungslink)
+    redirectOptions: { login: '/login', callback: '/confirm', exclude: ['/login', '/confirm'], saveRedirectToCookie: true },
     types: false,
   },
   // Komponenten liegen in Unterordnern (charts/, game/, player/, team/), heißen aber ohne Präfix

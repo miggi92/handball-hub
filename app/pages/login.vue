@@ -9,8 +9,10 @@ const code = ref<string[]>([])
 const step = ref<'email' | 'code'>('email')
 const loading = ref(false)
 
+// nach dem Login zur ursprünglich aufgerufenen Seite (z. B. Einladungslink), sonst Start
+const target = useSupabaseCookieRedirect().pluck() || '/'
 watchEffect(() => {
-  if (user.value) navigateTo('/')
+  if (user.value) navigateTo(target)
 })
 
 async function sendLink() {
@@ -29,7 +31,7 @@ async function verify() {
   const { error } = await supabase.auth.verifyOtp({ email: email.value.trim(), token: code.value.join(''), type: 'email' })
   loading.value = false
   if (error) return toast.add({ title: 'Code ungültig', description: error.message, color: 'error' })
-  navigateTo('/')
+  navigateTo(target)
 }
 </script>
 

@@ -29,24 +29,36 @@
 
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
-Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts` und `shot_entries` sind dort eingespielt; Security-Advisor: nur der erwartete
-Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key).
+Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts`, `shot_entries`, `team_sharing` und `team_sharing_private_helpers` sind dort eingespielt; Security-Advisor: nur der erwartete
+Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key) und „security definer
+aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen Link-Token).
 
 | Tabelle | Inhalt | RLS |
 | --- | --- | --- |
-| `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | nur Eigentümer |
-| `players` | Spielerinfos pro `(owner_id, club, name_key)`: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen | nur Eigentümer |
-| `game_notes` | Bewertung 1–5 + Notizen pro `(team_id, game_id)` | nur Eigentümer, Team muss eigenes sein |
+| `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | lesen: alle Mitglieder; ändern/löschen: Eigentümer |
+| `team_members` | Mitglieder geteilter Mannschaften: `(team_id, user_id)`, `role` (`coach`/`player`), `name`, `email` | lesen: Mitglieder; Rolle ändern/entfernen: Eigentümer; austreten: selbst. Anlegen nur über `accept_invite` |
+| `team_invites` | Einladungslinks: `token`, `role`, `expires_at` (14 Tage, mehrfach nutzbar) | nur Eigentümer |
+| `players` | Spielerinfos pro `(owner_id, club, name_key)`: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen | Eigentümer + Co-Trainer:innen seiner Mannschaften (`private.coaches_for`) |
+| `game_notes` | Bewertung 1–5 + Notizen pro `(team_id, game_id)` (eine gemeinsame Notiz je Spiel) | Eigentümer + Co-Trainer:innen |
 | `h4a_reports` | `sgid`, `parser_version`, `data` (jsonb) | lesen: angemeldet; schreiben: nur Secret Key |
 | `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
-| `shot_charts` | Wurfbilder je `(team_id, opponent)`: optional Foto (`storage_path`, Bildmaße), `shots` (jsonb, digitale Würfe), `game_id`/`taken_on`, `notes` | nur Eigentümer, Team muss eigenes sein |
+| `shot_charts` | Wurfbilder je `(team_id, opponent)`: optional Foto (`storage_path`, Bildmaße), `shots` (jsonb, digitale Würfe), `game_id`/`taken_on`, `notes` | lesen/anlegen: alle Mitglieder; ändern/löschen: eigene, Eigentümer + Co alle |
 | `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
 
-Storage: privater Bucket `shot-charts` (max. 5 MB, JPEG/PNG/WebP), Pfad `<owner_id>/<id>.jpg`; Policies auf
-`storage.objects` erlauben Lesen/Hochladen/Löschen nur im eigenen Ordner. Anzeige über signierte URLs (1 h).
+Storage: privater Bucket `shot-charts` (max. 5 MB, JPEG/PNG/WebP), Pfad `<uploader>/<id>.jpg`; Hochladen nur in den
+eigenen Ordner, Lesen auch über ein sichtbares Wurfbild (`shot_charts.storage_path`), Löschen fremder Fotos für
+Eigentümer/Co (deshalb löscht `removeShotChart` zuerst das Foto, dann die Zeile). Anzeige über signierte URLs (1 h).
 Beim Löschen einer Mannschaft entfernt `SupabaseTrainerRepository.removeTeam` zuerst die Dateien (Cascade löscht nur Zeilen).
 
-`owner_id` hat Default `auth.uid()` – Inserts aus der App setzen ihn nicht selbst.
+`owner_id` hat Default `auth.uid()` – Inserts aus der App setzen ihn nicht selbst (Ausnahme `players`: bei geteilten
+Mannschaften schreibt die App mit `owner_id` = Eigentümer der Mannschaft).
+
+### Teilen (Rollen)
+`private.team_role(team_id)` → `owner | coach | player | null` (security definer, im nicht freigegebenen Schema
+`private`, damit die Policies nicht rekursiv werden). RPCs: `invite_info(token)` (Vorschau), `accept_invite(token, name)`
+(legt `team_members` an, stuft Co nicht herab). Rechte in der App: `shared/sharing/TeamAccess.ts`. Mitglieder bekommen
+dieselben Push-Nachrichten wie der Eigentümer (`NotificationJob` liest `team_members`).
+Geprüft mit PGlite (alle Rollen/Fälle) und als Eigentümer gegen Produktion.
 Positionen: `TW, LA, RL, RM, RR, RA, KM` (identisch zu `shared/analysis/positions.ts`).
 Geprüft mit PGlite: Schema läuft durch, RLS trennt Nutzer, fremde Notizen/Cache-Schreiben werden abgelehnt.
 

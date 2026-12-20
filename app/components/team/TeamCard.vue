@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Kachel auf der Startseite: Tabellenplatz, nächstes Spiel, letztes Ergebnis
+import { TEAM_ROLES } from '#shared'
 import type { TeamRecord } from '~/repositories/TrainerRepository'
 
 const props = defineProps<{ team: TeamRecord }>()
@@ -16,7 +17,10 @@ const opponentOf = (g: { home: string; guest: string }) => (g.home === props.tea
         {{ tableRow?.rank ?? '–' }}<span class="text-xs">.</span>
       </div>
       <div class="min-w-0 flex-1">
-        <p class="truncate font-semibold">{{ team.teamName }}</p>
+        <p class="flex items-center gap-1.5 font-semibold">
+          <span class="truncate">{{ team.teamName }}</span>
+          <UBadge v-if="team.role !== 'owner'" size="sm" color="neutral" variant="soft" class="shrink-0">{{ TEAM_ROLES[team.role] }}</UBadge>
+        </p>
         <p class="truncate text-xs text-(--ui-text-muted)">{{ team.leagueName }} · {{ team.leagueShort }}</p>
         <p v-if="tableRow" class="tabular text-xs text-(--ui-text-muted)">{{ tableRow.pointsPlus }}:{{ tableRow.pointsMinus }} Punkte · {{ tableRow.goalsFor }}:{{ tableRow.goalsAgainst }} Tore</p>
       </div>
