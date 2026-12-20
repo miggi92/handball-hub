@@ -15,7 +15,9 @@ und/oder **digitale Würfe**. Optional einem Spiel zugeordnet (sonst Datum).
 - `ShotStats`: Quote je Nummer, Hauptzone, Lieblingsecke, Treffer je Ecke, `roster()` (Nummer → Name aus der Saison).
 - `ShotSheetConverter`: Ergebnis der Foto-Erkennung (Pixel) → `Shot[]`. Jedes Diagramm bringt seinen Maßstab
   mit (Feldbreite = 20 m, Torlinie = Oberkante); Ziel relativ zum gezeichneten Tor. Zeichen-Konvention
-  (○ = Tor oder × = Tor) wählt der Trainer; kein Tor aufs Tor = gehalten, sonst vorbei.
+  (`GoalMark`: `o` = ○ Tor, `x` = × Tor, `none` = keine Unterscheidung) wählt der Trainer; kein Tor aufs Tor =
+  gehalten, sonst vorbei. Bei `none` bekommen Würfe das Ergebnis `unknown` („Offen“) – außer das Ziel liegt klar
+  neben dem Tor (dann vorbei). Offene Würfe zählen nicht in die Quote (`ShotTally.open`), im Editor per Antippen setzen.
 - `ShotChartCatalog`: Sortierung/Beschriftung, Spielauswahl.
 
 ## Foto-Erkennung
@@ -30,7 +32,8 @@ und/oder **digitale Würfe**. Optional einem Spiel zugeordnet (sonst Datum).
 
 ## Oberfläche (`app/components/shotcharts/`)
 - `ShotChartSection`: Galerie, „Foto" / „Eintragen", Auswertung aller Würfe gegen den Gegner.
-- `ShotChartUpload`: Spiel/Datum, Notiz, „Würfe automatisch erkennen" + Zeichen-Konvention (gemerkt im localStorage).
+- `ShotChartUpload`: Spiel/Datum, Notiz, „Würfe automatisch erkennen" + Zeichen-Konvention (`useGoalMark()`, gemerkt im
+  localStorage `trainerbank-goal-mark`; auch im Viewer neben „Aus Foto erkennen“ umstellbar).
 - `ShotEditor`: Nummer wählen (Kader aus Spielberichten + eigene), Ergebnis, 7m; Feld antippen (Position), Tor antippen (Ziel).
   Rückgängig, „Ohne Ziel", Ergebnis in der Liste antippen = wechseln.
 - `ShotCourt`: SVG (Koordinaten in Metern, Tor über der Torlinie wie auf dem Bogen; `COURT_SVG` in `app/utils/shots.ts`).

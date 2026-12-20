@@ -37,7 +37,8 @@ export default defineNuxtConfig({
   // Komponenten liegen in Unterordnern (charts/, game/, player/, team/), heißen aber ohne Präfix
   components: [{ path: '~/components', pathPrefix: false }],
   // Icons mitbündeln statt zur Laufzeit von api.iconify.design zu laden (schneller, offline-fähig)
-  icon: { serverBundle: 'local', clientBundle: { scan: true, includeCustomCollections: true } },
+  // Icons, die nur in .ts-Dateien vorkommen (Scan erfasst nur .vue), unter icons eintragen
+  icon: { serverBundle: 'local', clientBundle: { scan: true, includeCustomCollections: true, icons: ['lucide:sparkles', 'lucide:refresh-cw'] } },
   app: {
     head: {
       htmlAttrs: { lang: 'de' },

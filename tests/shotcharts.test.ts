@@ -78,7 +78,7 @@ describe('ShotStats', () => {
   test('je Spieler:in mit Hauptzone und Lieblingsecke', () => {
     const [p33, p8] = ShotStats.byPlayer(shots)
     expect(p33).toMatchObject({ nr: '33', shots: 4, goals: 3, quote: 75, mainZone: 'RM', mainCorner: 'oben-links', sevenM: { shots: 1, goals: 1 } })
-    expect(p33!.zones.RM).toEqual({ shots: 3, goals: 2, quote: 67 })
+    expect(p33!.zones.RM).toEqual({ shots: 3, goals: 2, quote: 67, open: 0 })
     expect(p8).toMatchObject({ nr: '8', shots: 1, goals: 0, quote: 0, mainZone: 'LA', mainCorner: null })
   })
   test('Nummer -> Name, bei doppelter Nummer die zuletzt gesehene', () => {
@@ -88,6 +88,11 @@ describe('ShotStats', () => {
     ])
     expect(r.get('7')).toBe('Berta Muster')
     expect(r.get('17')).toBe('Anna Beispiel')
+  })
+  test('offene Würfe zählen nicht in die Quote', () => {
+    const t = ShotStats.tally([...shots, shot({ nr: '8', result: 'unknown' }), shot({ nr: '8', result: 'unknown' })])
+    expect(t).toEqual({ shots: 7, goals: 3, quote: 60, open: 2 })
+    expect(ShotStats.tally([shot({ result: 'unknown' })])).toEqual({ shots: 1, goals: 0, quote: null, open: 1 })
   })
   test('Treffer je Torecke', () => {
     expect(ShotStats.corners(shots)).toEqual({ 'oben-links': 2, 'unten-rechts': 1 })
@@ -126,5 +131,9 @@ describe('ShotSheetConverter', () => {
   test('Zeichen-Konvention umkehrbar', () => {
     const swapped = ShotSheetConverter.convert(sheet, { goalMark: 'x', id: () => 'i' })
     expect(swapped.map((s) => s.result)).toEqual(['saved', 'goal', 'goal', 'saved'])
+  })
+  test('ohne Unterscheidung: Ergebnis offen, klar neben das Tor = vorbei', () => {
+    const plain = ShotSheetConverter.convert(sheet, { goalMark: 'none', id: () => 'i' })
+    expect(plain.map((s) => s.result)).toEqual(['unknown', 'miss', 'unknown', 'unknown'])
   })
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Neues Wurfbild: mit Foto (optional Würfe automatisch erkennen) oder zum Selbst-Eintragen ohne Foto.
-import { ShotChartCatalog, type Game } from '#shared'
+import { ShotChartCatalog, type Game, type GoalMark } from '#shared'
 
 export interface ShotChartCreate {
   gameId: string | null
@@ -9,7 +9,7 @@ export interface ShotChartCreate {
   /** Würfe aus dem Foto erkennen lassen */
   recognize: boolean
   /** Zeichen für Tor auf dem Bogen */
-  goalMark: 'o' | 'x'
+  goalMark: GoalMark
 }
 
 const open = defineModel<boolean>('open', { default: false })
@@ -27,18 +27,12 @@ const items = computed(() => [
   ...options.value.map((g) => ({ label: `${fmtDate(g.date)} · ${ShotChartCatalog.title(g)}`, value: g.id })),
   { label: 'Anderes Spiel / ohne Zuordnung', value: NONE },
 ])
-const markItems = [
-  { label: '○ Kreis = Tor, × = kein Tor', value: 'o' },
-  { label: '× Kreuz = Tor, ○ = kein Tor', value: 'x' },
-]
 const gameId = ref<string>(NONE)
 const takenOn = ref(today())
 const notes = ref('')
 const recognize = ref(true)
 // Zeichen-Konvention merken (gleicher Bogen beim nächsten Mal)
-const MARK_KEY = 'trainerbank-goal-mark'
-const goalMark = ref<'o' | 'x'>(localStorage.getItem(MARK_KEY) === 'x' ? 'x' : 'o')
-watch(goalMark, (v) => localStorage.setItem(MARK_KEY, v))
+const goalMark = useGoalMark()
 const preview = ref<string | null>(null)
 const saving = ref(false)
 const toast = useToast()
@@ -94,7 +88,7 @@ async function submit() {
         <template v-if="file && canRecognize">
           <USwitch v-model="recognize" label="Würfe automatisch erkennen" description="Die App liest Nummern, Wurfpositionen und Ziele aus dem Foto – danach kannst du alles prüfen und korrigieren." />
           <UFormField v-if="recognize" label="Zeichen auf eurem Bogen">
-            <USelect v-model="goalMark" :items="markItems" class="w-full" />
+            <USelect v-model="goalMark" :items="GOAL_MARK_ITEMS" class="w-full" />
           </UFormField>
         </template>
         <UFormField label="Notiz">

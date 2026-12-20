@@ -43,6 +43,9 @@ const numbers = computed(() => {
 const count = (n: string) => shots.value.filter((s) => s.nr === n).length
 const mine = computed(() => shots.value.filter((s) => s.nr === nr.value))
 const results = Object.entries(SHOT_RESULTS) as [ShotResult, string][]
+const openCount = computed(() => shots.value.filter((s) => s.result === 'unknown').length)
+// Antippen in der Liste: offen -> Tor -> Gehalten -> Vorbei -> Geblockt -> Tor …
+const cycleOrder: ShotResult[] = ['goal', 'saved', 'miss', 'blocked']
 
 const step = computed(() => {
   if (!nr.value) return 'Rückennummer wählen'
@@ -82,8 +85,7 @@ function undo() {
 }
 const removeShot = (id: string) => (shots.value = shots.value.filter((s) => s.id !== id))
 function cycle(s: Shot) {
-  const keys = results.map(([k]) => k)
-  s.result = keys[(keys.indexOf(s.result) + 1) % keys.length]!
+  s.result = cycleOrder[(cycleOrder.indexOf(s.result) + 1) % cycleOrder.length]!
 }
 const describe = (s: Shot) => {
   const corner = ShotGeometry.goalZone(s)
@@ -144,6 +146,14 @@ async function submit() {
           <USwitch v-model="sevenM" label="7m" class="ml-auto" @update:model-value="pending = null" />
         </div>
 
+        <UAlert
+          v-if="openCount"
+          color="info"
+          variant="soft"
+          icon="i-lucide-circle-help"
+          :title="`${openCount} Würfe ohne Ergebnis`"
+          description="Der Bogen unterscheidet nicht zwischen Tor und Fehlwurf. Tippe in der Liste auf „Offen“, um das Ergebnis zu setzen."
+        />
         <p class="text-xs text-(--ui-text-muted)"><UIcon name="i-lucide-pointer" class="size-3 align-[-1px]" /> {{ step }}</p>
         <div class="rounded-xl ring ring-(--ui-border)">
           <ShotCourt :shots="shots" :highlight="nr" :pending="pending" interactive label="Wurfbild bearbeiten" @court="onCourt" @goal="onGoal" />

@@ -50,15 +50,27 @@ Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4
 - Manifest mit `id`, `scope`, `display: standalone`, Icons 192/512 + maskable. Prüfen: Chromium-CDP
   `Page.getInstallabilityErrors` (liefert aktuell keine Fehler).
 
-## Gegneranalyse als PDF teilen
+## PDFs teilen (Gegneranalyse, gespieltes Spiel)
 - Button „Als PDF teilen" auf `pages/teams/[id]/gegner/[name].vue` (sichtbar, sobald die Saison des Gegners ausgewertet ist).
 - Ablauf: `OpponentReport.build(...)` (shared, getestet) → `OpponentReportPdf` (jsPDF, nur per `import()` nachgeladen) →
   `FileShare.share()`: Teilen-Menü des Handys (Web Share API mit Datei, z. B. WhatsApp), sonst Download.
 - Das PDF wird komplett im Browser gezeichnet (A4, Helvetica, Diagramme als Vektoren) – kein Server, keine Kosten.
 - Inhalt: Kopf, nächstes Duell, „Auf einen Blick", Vergleich, Punkteverlauf, Tore nach Spielphase, Form/Duelle,
   Spieler:innen (inkl. Position/U21/Notizen vom Trainer), Tore nach Position. Farben wie in der App (wir orange, Gegner blau).
-- Neue Abschnitte: Daten in `shared/report/OpponentReport.ts`, Zeichnen in `app/services/OpponentReportPdf.ts`
-  (`title(text, sub, need)` hält Titel und Inhalt auf einer Seite).
+- Neue Abschnitte: Daten in `shared/report/OpponentReport.ts`, Zeichnen in `app/services/OpponentReportPdf.ts`.
+- Gespieltes Spiel: Button „Als PDF teilen" auf `pages/teams/[id]/spiel/[gameId].vue`. `GameReport.build(...)` (shared,
+  getestet) → `GameReportPdf`. Inhalt wie die Seite: Ergebnis (Halbzeit, Zuschauer, Halle), Bewertung, Spielverlauf
+  (Tordifferenz mit Auszeiten), Vergleich, Tore nach Spielphase, Spieler:innen beider Teams (mit Positionen/Offiziellen),
+  Bewertung und Notizen des Trainers (nur gespeicherte, nur bei eigenen Spielen). Die Vergleichstabelle der Seite kommt
+  ebenfalls aus `GameReport.compare()`.
+- Gemeinsame Bausteine in `app/services/ReportPdf.ts` (abstrakte Basisklasse: Kopf, Fußzeile, `title(text, sub, need)`
+  hält Titel und Inhalt auf einer Seite, `ensure`, `bullets`, `groupedBars`, `legend`, `fit`, Farben `C`).
 
 ## Wurfbilder
 Foto hochladen (optional automatisch erkennen) oder Würfe selbst eintragen – Details in `wurfbilder.md`.
+
+## Update-Meldung
+`plugins/update.client.ts` + `services/UpdateWatcher.ts`: vergleicht `runtimeConfig.app.buildId` mit
+`/_nuxt/builds/latest.json` (beim Zurückkehren in die App und alle 30 Min.; Datei ist „immutable“ gecacht → Cache-Buster
++ `no-store`). Bei neuer Version Toast „Neue Version verfügbar“ mit „Neu laden“. Wichtig für die installierte App, die im
+Hintergrund weiterläuft. Icons, die nur in `.ts` vorkommen, in `nuxt.config.ts` unter `icon.clientBundle.icons` eintragen.

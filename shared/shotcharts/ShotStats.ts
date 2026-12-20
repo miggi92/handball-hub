@@ -5,7 +5,9 @@ import type { GoalZone, Shot, ShotZone } from './types'
 export interface ShotTally {
   shots: number
   goals: number
-  quote: number | null // Prozent
+  quote: number | null // Prozent, nur über Würfe mit bekanntem Ergebnis
+  /** Würfe ohne Ergebnis (Bogen ohne Unterscheidung Tor/kein Tor) */
+  open: number
 }
 
 export interface PlayerShots extends ShotTally {
@@ -21,7 +23,9 @@ export interface PlayerShots extends ShotTally {
 export class ShotStats {
   static tally(shots: Shot[]): ShotTally {
     const goals = shots.filter((s) => s.result === 'goal').length
-    return { shots: shots.length, goals, quote: shots.length ? Math.round((goals / shots.length) * 100) : null }
+    const open = shots.filter((s) => s.result === 'unknown').length
+    const known = shots.length - open
+    return { shots: shots.length, goals, quote: known ? Math.round((goals / known) * 100) : null, open }
   }
 
   /** Je Rückennummer, meiste Tore zuerst */

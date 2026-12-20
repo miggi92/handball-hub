@@ -14,6 +14,7 @@ const corner = (c: string | null) => (c ? c.replace('-', ' ') : '–')
     <p class="text-sm">
       <span class="font-semibold">{{ team.shots }} Würfe</span> · {{ team.goals }} Tore
       <span v-if="team.quote != null" class="text-(--ui-text-muted)">({{ team.quote }} %)</span>
+      <span v-if="team.open" class="text-(--ui-text-muted)"> · {{ team.open }} ohne Ergebnis</span>
     </p>
     <div class="rounded-xl ring ring-(--ui-border)">
       <ShotCourt :shots="shots" :highlight="selected" :label="selected ? `Würfe von Nr. ${selected}` : 'Alle Würfe'" />

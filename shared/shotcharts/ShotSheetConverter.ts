@@ -34,9 +34,11 @@ export interface RecognizedSheet {
   }[]
 }
 
+/** Welches Zeichen steht auf dem Bogen für ein Tor? none = ○ und × heißen nur „Wurf“ */
+export type GoalMark = 'o' | 'x' | 'none'
+
 export interface ConvertOptions {
-  /** Welches Zeichen steht auf dem Bogen für ein Tor? */
-  goalMark: 'o' | 'x'
+  goalMark: GoalMark
   /** IDs für neue Würfe (Tests: deterministisch) */
   id?: () => string
 }
@@ -76,7 +78,10 @@ export class ShotSheetConverter {
     return ShotGeometry.clampGoal({ gx: (to.x - goal.left) / w, gy: (goal.bottom - to.y) / h })
   }
 
-  static result(mark: ShotMark, target: { gx: number | null; gy: number | null }, goalMark: 'o' | 'x'): ShotResult {
+  static result(mark: ShotMark, target: { gx: number | null; gy: number | null }, goalMark: GoalMark): ShotResult {
+    // klar neben das Tor gezielt ist immer vorbei
+    const outside = target.gx != null && !ShotGeometry.inGoal(target)
+    if (goalMark === 'none') return outside ? 'miss' : 'unknown'
     if (mark === goalMark) return 'goal'
     // kein Tor: aufs Tor = gehalten, sonst vorbei
     return ShotGeometry.inGoal(target) ? 'saved' : 'miss'

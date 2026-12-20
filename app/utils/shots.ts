@@ -6,6 +6,7 @@ export const SHOT_COLORS: Record<ShotResult, string> = {
   saved: '#d97706',
   miss: '#94a3b8',
   blocked: '#dc2626',
+  unknown: '#6366f1',
 }
 
 /** Zeichenfläche: Tor (Vorderansicht) über der Torlinie, darunter das Feld – wie auf dem Papierbogen */
