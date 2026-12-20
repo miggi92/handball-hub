@@ -98,6 +98,7 @@ async function sharePdf() {
       :loading="sharing"
       @click="sharePdf"
     />
+    <UButton v-if="involved" block color="neutral" variant="ghost" icon="i-lucide-radio" label="Live-Erfassung" :to="`/teams/${id}/live/${gameId}`" />
 
     <USkeleton v-if="status === 'pending'" class="h-48 w-full rounded-2xl" />
     <UAlert v-else-if="!game.reportId" color="neutral" icon="i-lucide-file-x" title="Kein Spielbericht" description="Für dieses Spiel liegt bei handball4all (noch) kein Spielbericht vor." />

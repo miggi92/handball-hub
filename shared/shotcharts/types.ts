@@ -15,7 +15,13 @@ export interface Shot {
   gy: number | null
   result: ShotResult
   sevenM: boolean
+  /** wessen Wurf: Gegner (Standard, auch bei älteren Daten) oder eigene Mannschaft (Live-Erfassung) */
+  side?: ShotSide
+  /** Spielzeit in Sekunden (Live-Erfassung) */
+  t?: number | null
 }
+
+export type ShotSide = 'own' | 'opp'
 
 export const SHOT_RESULTS: Record<ShotResult, string> = {
   goal: 'Tor',

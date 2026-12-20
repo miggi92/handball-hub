@@ -32,6 +32,7 @@ export class LeagueMapper {
         town: String(g.gGymnasiumTown ?? '').trim(),
       },
       comment: String(g.gComment ?? '').trim() || null,
+      ticker: g.live === true && String(g.gToken ?? '').trim() ? String(g.gToken).trim() : null,
     }
   }
 

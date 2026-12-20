@@ -40,6 +40,21 @@ export const cachedLeague = defineCachedFunction((og: number, id: number) => h4a
   getKey: (og: number, id: number) => `${og}-${id}`,
 })
 
+/** Laufende Spiele einer Liga mit Ticker-Token – kurz gecacht, damit der Live-Modus schnell merkt, wann es losgeht */
+export const cachedLiveGames = defineCachedFunction(
+  async (og: number, id: number) => {
+    const league = await h4a.league(og, id)
+    return league.games.filter((g) => g.ticker).map((g) => ({ id: g.id, ticker: g.ticker!, homeGoals: g.homeGoals, guestGoals: g.guestGoals }))
+  },
+  { name: 'h4a-live', maxAge: 30, getKey: (og: number, id: number) => `${og}-${id}` },
+)
+
+export const cachedTicker = defineCachedFunction((token: string) => h4a.ticker(token), {
+  name: 'h4a-ticker',
+  maxAge: 10,
+  getKey: (token: string) => token,
+})
+
 /** Saison-Auswertung aller Mannschaften einer Liga (ohne Einzelspiel-Analysen, die wären zu groß). */
 export const cachedLeagueStats = defineCachedFunction(
   async (event: H3Event, og: number, id: number) => {

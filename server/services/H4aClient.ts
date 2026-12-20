@@ -1,5 +1,5 @@
 import { extractText } from 'unpdf'
-import { LeagueMapper, ReportParser, type League, type LeagueInfo, type Org, type ParsedReport, type TeamLabels } from '#shared'
+import { LeagueMapper, ReportParser, TickerParser, type LiveTicker, type League, type LeagueInfo, type Org, type ParsedReport, type TeamLabels } from '#shared'
 
 /**
  * HTTP-Client für die öffentliche handball4all-Schnittstelle.
@@ -8,6 +8,7 @@ import { LeagueMapper, ReportParser, type League, type LeagueInfo, type Org, typ
 export class H4aClient {
   static readonly API = 'https://spo.handball4all.de/service/if_g_json.php'
   static readonly REPORT = 'https://spo.handball4all.de/misc/sboPublicReports.php?sGID='
+  static readonly TICKER = 'https://spo.handball4all.de/service/if_ticker_data.php'
 
   constructor(
     private readonly userAgent = 'Trainerbank/1.0',
@@ -26,6 +27,13 @@ export class H4aClient {
     return LeagueMapper.league(await this.command({ cmd: 'ps', og, cl: id, ca: 1 }), og, id)
   }
 
+  /** Liveticker eines laufenden Spiels (Token aus dem Spielplan, nur solange das Spiel live ist) */
+  async ticker(token: string): Promise<LiveTicker> {
+    const call = (cmd: string) => this.fetch(`${H4aClient.TICKER}?token=${encodeURIComponent(token)}&cmd=${cmd}`, 'json', 'POST')
+    const [info, messages] = await Promise.all([call('getGameInfo'), call('getAllTickerMessages')])
+    return TickerParser.parse(info, messages)
+  }
+
   /** Lädt das Spielbericht-PDF und parst es; null, wenn (noch) kein Bericht existiert. */
   async report(sGID: string, labels: TeamLabels = {}): Promise<ParsedReport | null> {
     const bytes = await this.fetch(H4aClient.REPORT + encodeURIComponent(sGID), 'bytes')
@@ -42,12 +50,12 @@ export class H4aClient {
     return data
   }
 
-  private async fetch(url: string, as: 'json'): Promise<any>
+  private async fetch(url: string, as: 'json', method?: 'GET' | 'POST'): Promise<any>
   private async fetch(url: string, as: 'bytes'): Promise<Uint8Array>
-  private async fetch(url: string, as: 'json' | 'bytes') {
+  private async fetch(url: string, as: 'json' | 'bytes', method: 'GET' | 'POST' = 'GET') {
     for (let i = 1; ; i++) {
       try {
-        const res = await fetch(url, { headers: { 'User-Agent': this.userAgent } })
+        const res = await fetch(url, { method, headers: { 'User-Agent': this.userAgent } })
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return as === 'json' ? await res.json() : new Uint8Array(await res.arrayBuffer())
       } catch (e) {

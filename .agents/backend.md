@@ -7,6 +7,8 @@
 | `GET /api/h4a/leagues?og=216&o=231` | Ligen eines Bezirks (ohne `o` bzw. `o=og`: Verbandsligen) | 12 h |
 | `GET /api/h4a/league/:id?og=216` | Spielplan + Tabelle (`League`) | 10 min, stale-while-revalidate |
 | `GET /api/h4a/league/:id/stats?og=216` | `TeamSeason` je Mannschaft der Liga (ohne Einzelspiel-Analysen) | 10 min, SWR |
+| `GET /api/h4a/league/:id/live?og=216` | laufende Spiele mit Ticker-Token | 30 s |
+| `GET /api/h4a/ticker/:token` | h4a-Liveticker (`LiveTicker`) | 10 s |
 | `GET /api/h4a/report/:sgid?home=&guest=` | geparster Spielbericht (`ParsedReport`) | dauerhaft (ReportStore) |
 | `GET /api/festspielen` | Festspielen-`data.json` durchgereicht | 30 min, SWR |
 | `GET/POST /api/cron/notify` | Push-Job (Bearer `CRON_SECRET`), siehe `benachrichtigungen.md` | – |

@@ -4,10 +4,11 @@ Pro Gegner (und eigener Mannschaft) beliebig viele Wurfbilder. Ein Wurfbild hat 
 und/oder **digitale Würfe**. Optional einem Spiel zugeordnet (sonst Datum).
 
 ## Datenmodell (`shared/shotcharts/types.ts`)
-`Shot = { id, nr, x, y, gx, gy, result, sevenM }`
+`Shot = { id, nr, x, y, gx, gy, result, sevenM, side?, t? }`
 - Wurfposition in Metern: `x` −10 … +10 (0 = Tormitte, links = Linksaußen aus Sicht des Angreifers), `y` = Abstand zur Torlinie (0 … 13).
 - Ziel im Tor (Vorderansicht): `gx` 0 = linker Pfosten … 1 = rechter, `gy` 0 = Boden … 1 = Latte; außerhalb 0…1 = vorbei (−0,5 … 1,5); `null` = unbekannt.
 - `result`: `goal | saved | miss | blocked`; 7m-Würfe haben `sevenM` und Position (0, 7).
+- `side`: `opp` (Standard, auch alte Daten) oder `own` (Live-Erfassung); `t`: Spielzeit in Sekunden – siehe [live.md](live.md).
 - Gespeichert als JSON-Spalte `shot_charts.shots` (Supabase) bzw. im localStorage (Demo).
 
 ## Klassen (shared, getestet in `tests/shotcharts.test.ts`)

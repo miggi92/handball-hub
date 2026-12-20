@@ -6,7 +6,9 @@ import type { ShotChartCreate } from './ShotChartUpload.vue'
 
 const props = defineProps<{ teamId: string; opponent: string; games: Game[]; players: SeasonPlayer[] }>()
 const { charts, urls, allShots, status, canRecognize, add, update, remove, recognize } = useShotCharts(() => props.teamId, () => props.opponent)
-const entries = computed(() => ShotChartCatalog.entries(charts.value, props.games))
+// Wurfbilder zeigen nur die Würfe des Gegners; eigene Würfe (Live-Erfassung) bleiben beim Speichern erhalten
+const oppCharts = computed(() => charts.value.map((c) => ({ ...c, shots: ShotStats.side(c.shots, 'opp') })))
+const entries = computed(() => ShotChartCatalog.entries(oppCharts.value, props.games))
 const roster = computed(() => ShotStats.roster(props.players))
 const toast = useToast()
 // eigene Wurfbilder darf jede:r bearbeiten, fremde nur Trainer:in und Co-Trainer:innen
@@ -67,7 +69,8 @@ function edit(chart: ShotChartRecord, initial: Shot[] = chart.shots) {
 const editorEntry = computed(() => (editor.chart ? ShotChartCatalog.entries([editor.chart], props.games)[0] : null))
 async function saveShots(shots: Shot[]) {
   if (!editor.chart) return
-  await update({ ...editor.chart, shots })
+  const stored = charts.value.find((c) => c.id === editor.chart!.id) ?? editor.chart
+  await update({ ...stored, shots: [...ShotStats.side(stored.shots, 'own'), ...shots] })
 }
 
 // --- Ansicht

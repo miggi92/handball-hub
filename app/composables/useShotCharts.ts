@@ -1,6 +1,6 @@
 // Wurfbilder einer eigenen Mannschaft gegen einen Gegner: laden, anlegen (Foto und/oder Würfe), ändern, löschen,
 // Würfe aus dem Foto erkennen lassen.
-import { ShotChartCatalog, ShotSheetConverter, type Game, type GoalMark, type RecognizedSheet, type Shot } from '#shared'
+import { ShotChartCatalog, ShotSheetConverter, ShotStats, type Game, type GoalMark, type RecognizedSheet, type Shot } from '#shared'
 import type { NewShotChart, ShotChartRecord } from '~/repositories/TrainerRepository'
 import type { ReportImage } from '~/services/OpponentReportPdf'
 import { ImageCompressor } from '~/services/ImageCompressor'
@@ -82,8 +82,8 @@ export function useShotCharts(teamId: MaybeRefOrGetter<string>, opponent: MaybeR
 
   const charts = computed(() => data.value.charts)
   const urls = computed(() => data.value.urls)
-  /** Alle Würfe aller Wurfbilder gegen diesen Gegner */
-  const allShots = computed(() => data.value.charts.flatMap((c) => c.shots))
+  /** Alle Würfe des Gegners aus allen Wurfbildern (eigene Würfe aus der Live-Erfassung zählen hier nicht) */
+  const allShots = computed(() => data.value.charts.flatMap((c) => ShotStats.side(c.shots, 'opp')))
   return { charts, urls, allShots, status, canRecognize, add, update, remove, recognize, refresh, reportImages }
 }
 

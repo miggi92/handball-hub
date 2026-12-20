@@ -1,5 +1,12 @@
 // Typisierter Client für die eigenen Server-Routen unter /api/h4a
-import type { League, LeagueInfo, Org, ParsedReport, TeamSeason } from '#shared'
+import type { League, LeagueInfo, LiveTicker, Org, ParsedReport, TeamSeason } from '#shared'
+
+export interface LiveGame {
+  id: string
+  ticker: string
+  homeGoals: number | null
+  guestGoals: number | null
+}
 
 export interface LeagueStats {
   leagueId: number
@@ -25,6 +32,15 @@ export class H4aApi {
 
   stats(id: number) {
     return $fetch<LeagueStats>(`/api/h4a/league/${id}/stats`, { query: { og: this.og } })
+  }
+
+  /** laufende Spiele der Liga (mit Ticker-Token) */
+  live(id: number) {
+    return $fetch<LiveGame[]>(`/api/h4a/league/${id}/live`, { query: { og: this.og } })
+  }
+
+  ticker(token: string) {
+    return $fetch<LiveTicker>(`/api/h4a/ticker/${encodeURIComponent(token)}`)
   }
 
   report(sGID: string, home?: string, guest?: string) {
