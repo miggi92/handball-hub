@@ -78,7 +78,8 @@ export interface ShotChartRecord extends ShotChartInfo {
   ownerId: string | null
 }
 
-export type NewShotChart = Omit<ShotChartRecord, 'id' | 'path' | 'createdAt' | 'ownerId'>
+/** id optional: offline angelegte Wurfbilder bringen ihre ID mit */
+export type NewShotChart = Omit<ShotChartRecord, 'id' | 'path' | 'createdAt' | 'ownerId'> & { id?: string }
 
 /** Web-Push-Abo eines Geräts inkl. Einstellungen je Ereignistyp */
 export interface PushSubscriptionRecord {

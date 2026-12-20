@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { OfflineTrainerRepository } from '~/repositories/OfflineTrainerRepository'
 import { TEAM_ROLES } from '#shared'
 import type { TeamRecord } from '~/repositories/TrainerRepository'
 
@@ -27,7 +28,12 @@ async function remove(t: TeamRecord) {
   await refresh()
   toast.add({ title: `${t.teamName} entfernt` })
 }
+const { status: syncStatus } = useSync()
 async function logout() {
+  const pending = syncStatus.value.pending
+  if (pending && !confirm(`${pending} Änderung(en) wurden noch nicht übertragen (kein Netz). Trotzdem abmelden? Sie werden beim nächsten Anmelden auf diesem Gerät übertragen.`)) return
+  // zwischengespeicherte Daten gehören zum Account -> beim Abmelden vom Gerät entfernen
+  if (repo instanceof OfflineTrainerRepository) repo.clearCache()
   await useSupabaseClient().auth.signOut()
   navigateTo('/login')
 }

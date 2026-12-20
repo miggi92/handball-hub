@@ -15,6 +15,7 @@ Bitte bei größeren Änderungen die passende Datei mitpflegen.
 | [benachrichtigungen.md](benachrichtigungen.md) | Push: Ablauf, Klassen, Konfiguration, Grenzen |
 | [wurfbilder.md](wurfbilder.md) | Wurfbilder: Datenmodell, Foto-Erkennung (Claude), Editor, PDF |
 | [live.md](live.md) | Live-Erfassung: Ablauf, Speichern, Spieluhr, h4a-Liveticker |
+| [offline.md](offline.md) | Offline-Modus: Service Worker, Zwischenspeicher, Warteschlange, Anmeldung ohne Netz |
 | [roadmap.md](roadmap.md) | Offene Ideen |
 
 Kurzfassung für den Einstieg: `AGENTS.md` im Repo-Root.

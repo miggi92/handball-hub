@@ -27,3 +27,4 @@ export { ShotSheetConverter, type RecognizedSheet, type ShotMark, type GoalMark,
 export { TeamAccess, TEAM_ROLES, type TeamRole, type MemberRole } from './sharing/TeamAccess'
 export { LiveClock, type ClockState } from './live/LiveClock'
 export { TickerParser, type LiveTicker, type TickerEvent, type TickerKind } from './live/TickerParser'
+export { Outbox, type OutboxEntry, type OutboxOp } from './offline/Outbox'

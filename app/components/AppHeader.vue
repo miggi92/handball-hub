@@ -14,6 +14,7 @@ defineProps<{ title?: string; subtitle?: string; back?: string }>()
       </div>
       <slot name="actions" />
     </div>
+    <OfflineStatus />
     <slot name="bottom" />
   </header>
 </template>

@@ -99,7 +99,7 @@ export class LocalTrainerRepository implements TrainerRepository {
   async addShotChart(c: NewShotChart, image: Blob | null) {
     const s = this.read()
     const path = image ? await LocalTrainerRepository.dataUrl(image) : null
-    const chart: ShotChartRecord = { ...c, id: crypto.randomUUID(), path, createdAt: new Date().toISOString(), ownerId: LocalTrainerRepository.USER }
+    const chart: ShotChartRecord = { ...c, id: c.id ?? crypto.randomUUID(), path, createdAt: new Date().toISOString(), ownerId: LocalTrainerRepository.USER }
     s.shotCharts.push(chart)
     this.write(s)
     return chart
