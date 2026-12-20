@@ -13,8 +13,8 @@ const tabs = computed(() => [
   { label: 'Festspielen', to: `${base.value}/festspielen`, icon: 'i-lucide-lock' },
 ])
 // Detailseiten (Spiel, einzelner Gegner) zeigen einen Zurück-Pfeil statt der Reiter
-const detail = computed(() => /\/(spiel\/|gegner\/.+|teilen$)/.test(route.path))
-const back = computed(() => (route.path.endsWith('/teilen') ? base.value : route.path.includes('/gegner/') ? `${base.value}/gegner` : route.path.includes('/spiel/') ? `${base.value}/spiele` : '/'))
+const detail = computed(() => /\/(spiel\/|live\/|gegner\/.+|teilen$)/.test(route.path))
+const back = computed(() => (route.path.endsWith('/teilen') ? base.value : route.path.includes('/gegner/') ? `${base.value}/gegner` : route.path.includes('/spiel/') || route.path.includes('/live/') ? `${base.value}/spiele` : '/'))
 const isActive = (t: { to: string; exact?: boolean }) => (t.exact ? route.path === t.to : route.path.startsWith(t.to))
 </script>
 

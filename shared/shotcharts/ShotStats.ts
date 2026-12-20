@@ -21,6 +21,11 @@ export interface PlayerShots extends ShotTally {
 }
 
 export class ShotStats {
+  /** Würfe einer Seite; ohne Angabe zählt ein Wurf als Gegnerwurf (ältere Wurfbilder) */
+  static side(shots: Shot[], side: 'own' | 'opp'): Shot[] {
+    return shots.filter((s) => (s.side ?? 'opp') === side)
+  }
+
   static tally(shots: Shot[]): ShotTally {
     const goals = shots.filter((s) => s.result === 'goal').length
     const open = shots.filter((s) => s.result === 'unknown').length

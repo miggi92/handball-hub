@@ -2,7 +2,7 @@
 // Nächstes Spiel: Gegner, Datum, Halle mit Navigation
 import { H4A, type Game } from '#shared'
 
-const props = defineProps<{ game: Game; team: string; opponentTo?: string }>()
+const props = defineProps<{ game: Game; team: string; opponentTo?: string; liveTo?: string }>()
 const home = computed(() => props.game.home === props.team)
 const opponent = computed(() => (home.value ? props.game.guest : props.game.home))
 const days = computed(() => daysUntil(props.game.date))
@@ -22,6 +22,9 @@ const when = computed(() => (days.value === 0 ? 'Heute' : days.value === 1 ? 'Mo
       <span class="min-w-0 flex-1 truncate">{{ game.venue.name }}<template v-if="game.venue.street">, {{ game.venue.street }}</template>, {{ game.venue.postal }} {{ game.venue.town }}</span>
       <UIcon name="i-lucide-navigation" class="size-4 shrink-0" />
     </a>
-    <UButton v-if="opponentTo" :to="opponentTo" color="primary" block class="mt-3" icon="i-lucide-scan-search">Gegner analysieren</UButton>
+    <div v-if="opponentTo || liveTo" class="mt-3 flex gap-2">
+      <UButton v-if="opponentTo" :to="opponentTo" color="primary" block class="flex-1" icon="i-lucide-scan-search">Gegner analysieren</UButton>
+      <UButton v-if="liveTo" :to="liveTo" :color="days <= 0 ? 'primary' : 'neutral'" :variant="days <= 0 ? 'solid' : 'soft'" block class="flex-1" icon="i-lucide-radio">Live erfassen</UButton>
+    </div>
   </div>
 </template>

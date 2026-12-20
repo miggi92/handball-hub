@@ -16,6 +16,7 @@ Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4
 | `/teams/:id/gegner` | `[id]/gegner/index.vue` | alle Gegner mit Kennzahlen, Form, Top-Torschütze |
 | `/teams/:id/gegner/:name` | `[id]/gegner/[name].vue` | nächstes Duell, direkter Vergleich, `SeasonOverview`, Ergebnisse, nächste Spiele des Gegners |
 | `/teams/:id/spiel/:gameId` | `[id]/spiel/[gameId].vue` | Bewertung, Spielverlauf, Vergleich, Phasen, Positionen, Spieler beider Teams, eigene Notizen |
+| `/teams/:id/live/:gameId` | `[id]/live/[gameId].vue` | Live-Erfassung + h4a-Liveticker ([live.md](live.md)) |
 | `/teams/:id/festspielen` | `[id]/festspielen.vue` | `FestspielenView` (Verein wählbar) |
 | `/einstellungen` | `pages/einstellungen.vue` | Account, Mannschaften entfernen, Hell/Dunkel |
 

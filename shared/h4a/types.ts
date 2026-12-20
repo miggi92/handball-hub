@@ -25,6 +25,8 @@ export interface Game {
   guestHalftime: number | null
   venue: Venue
   comment: string | null
+  /** Token des h4a-Livetickers, solange das Spiel live ist */
+  ticker?: string | null
 }
 
 export interface TableRow {

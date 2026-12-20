@@ -10,7 +10,7 @@ const lastGames = computed(() => [...played.value].reverse().slice(0, 3))
 
 <template>
   <div class="space-y-3">
-    <NextGameCard v-if="next" :game="next" :team="name" :opponent-to="`/teams/${id}/gegner/${encodeURIComponent(opponentOf(next))}`" />
+    <NextGameCard v-if="next" :game="next" :team="name" :opponent-to="`/teams/${id}/gegner/${encodeURIComponent(opponentOf(next))}`" :live-to="`/teams/${id}/live/${next.id}`" />
 
     <div v-if="tableRow" class="grid grid-cols-3 gap-2">
       <StatTile label="Platz" :value="`${tableRow.rank}.`" :hint="`von ${league.data.value?.table.length}`" />
