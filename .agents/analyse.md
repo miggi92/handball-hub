@@ -44,3 +44,9 @@ Bündelt alles für die teilbare Gegneranalyse in ein reines Datenmodell: Tabell
 Stichpunkte „Auf einen Blick" (`keyPoints`: Bilanz, Top-Werfer:innen, 7m, stärkste/schwächste Phase, Halbzeiten,
 Zeitstrafen inkl. Über-/Unterzahl, Linkshänder:innen), Vergleich (`TeamComparison`), Spielerliste (max. 18) mit
 Trainer-Infos. Zahlen im deutschen Format. Dateiname über `OpponentReport.fileName()`.
+
+## Bericht für das Spiel-PDF (`GameReport`)
+Datenmodell für ein gespieltes Spiel aus Sicht der eigenen Mannschaft (sonst Heim): Kopf, Bewertung (`GameInsights`),
+Vergleich (`GameReport.compare`, auch von der Spielseite genutzt), Tordifferenz-Verlauf, Auszeiten, Phasen,
+Spieler:innen beider Teams mit Trainer-Infos, Notizen (nur bei eigenen Spielen). Ohne Spielbericht nur der Kopf.
+Dateiname `Spiel_<Datum>_<Heim>_vs_<Gast>.pdf` (`OpponentReport.slug`).

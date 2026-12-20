@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Spielanalyse: Ergebnis, automatische Bewertung, Verlauf, Phasen, Positionen, Spieler beider Teams, Notizen
-import { GameAnalyzer, GameInsights, H4A, PositionStats, type Side } from '#shared'
+import { GameAnalyzer, GameInsights, GameReport, H4A, PositionStats, type Side } from '#shared'
+import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -36,22 +37,41 @@ function edit(n: string) {
   editing.value = n
   drawerOpen.value = true
 }
-const compare = computed(() => {
-  const a = analysis.value
-  if (!a) return []
-  const o = a[side.value]
-  const g = a[other.value]
-  return [
-    { label: 'Feldtore', own: o.fieldGoals, opp: g.fieldGoals },
-    { label: '7m', own: `${o.sevenMGoals}/${o.sevenMAttempts}`, opp: `${g.sevenMGoals}/${g.sevenMAttempts}` },
-    { label: 'Verwarnungen', own: o.warnings, opp: g.warnings },
-    { label: '2 Minuten', own: o.twoMin, opp: g.twoMin },
-    { label: 'Disqualifikation', own: o.disq, opp: g.disq },
-    { label: 'Auszeiten', own: o.timeouts.length, opp: g.timeouts.length },
-    { label: 'Höchste Führung', own: o.maxLead, opp: g.maxLead },
-    { label: 'Bester Lauf', own: o.bestRun?.goals ?? 0, opp: g.bestRun?.goals ?? 0 },
-  ]
-})
+const compare = computed(() => (analysis.value ? GameReport.compare(analysis.value, side.value) : []))
+
+// PDF mit den Inhalten dieser Seite; jsPDF lädt erst beim Teilen nach
+const repo = useTrainerRepo()
+const toast = useToast()
+const sharing = ref(false)
+async function sharePdf() {
+  const g = game.value
+  if (!g) return
+  sharing.value = true
+  try {
+    const note = involved.value ? await repo.getGameNote(id, gameId) : null
+    const model = GameReport.build({
+      game: g,
+      league: league.data.value?.name ?? '',
+      own: name.value,
+      analysis: analysis.value,
+      spectators: report.value?.spectators ?? null,
+      meta: metaFor,
+      note,
+      today: new Date().toLocaleDateString('sv-SE'),
+    })
+    const { GameReportPdf } = await import('~/services/GameReportPdf')
+    const result = await new FileShare(new GameReportPdf(model).blob(), GameReport.fileName(model)).share(
+      `${g.home} – ${g.guest}`,
+      `Spielbericht ${g.home} – ${g.guest}${model.score ? ` ${model.score}` : ''}`,
+    )
+    if (result === 'downloaded') toast.add({ title: 'PDF heruntergeladen', color: 'success', icon: 'i-lucide-file-down' })
+  } catch (e) {
+    console.error(e)
+    toast.add({ title: 'PDF konnte nicht erstellt werden', color: 'error' })
+  } finally {
+    sharing.value = false
+  }
+}
 </script>
 
 <template>
@@ -66,6 +86,17 @@ const compare = computed(() => {
       <p v-if="game.homeHalftime != null" class="tabular mt-1 text-center text-xs text-white/70">Halbzeit {{ game.homeHalftime }}:{{ game.guestHalftime }}<template v-if="report?.spectators"> · {{ report.spectators }} Zuschauer</template></p>
       <a v-if="game.reportId" :href="H4A.reportUrl(game.reportId)" target="_blank" rel="noopener" class="mt-2 block text-center text-xs text-white/70 underline">Original-Spielbericht (PDF)</a>
     </div>
+
+    <UButton
+      v-if="status !== 'pending'"
+      block
+      color="neutral"
+      variant="outline"
+      icon="i-lucide-share-2"
+      label="Als PDF teilen"
+      :loading="sharing"
+      @click="sharePdf"
+    />
 
     <USkeleton v-if="status === 'pending'" class="h-48 w-full rounded-2xl" />
     <UAlert v-else-if="!game.reportId" color="neutral" icon="i-lucide-file-x" title="Kein Spielbericht" description="Für dieses Spiel liegt bei handball4all (noch) kein Spielbericht vor." />

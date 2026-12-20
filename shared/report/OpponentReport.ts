@@ -175,12 +175,16 @@ export class OpponentReport {
 
   /** Dateiname ohne Sonderzeichen, z. B. Gegneranalyse_SU-Neckarsulm-3_2026-12-19.pdf */
   static fileName(m: Pick<OpponentReportModel, 'opponent' | 'created'>) {
-    const slug = m.opponent
+    return `Gegneranalyse_${OpponentReport.slug(m.opponent)}_${m.created}.pdf`
+  }
+
+  /** Teamname als Dateinamen-Teil ohne Umlaute und Sonderzeichen */
+  static slug(text: string) {
+    return text
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .replace(/ß/g, 'ss')
       .replace(/[^A-Za-z0-9]+/g, '-')
       .replace(/^-|-$/g, '')
-    return `Gegneranalyse_${slug}_${m.created}.pdf`
   }
 }

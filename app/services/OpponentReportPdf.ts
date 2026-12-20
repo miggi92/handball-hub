@@ -1,22 +1,8 @@
-// Zeichnet die Gegneranalyse (OpponentReportModel) als A4-PDF mit jsPDF.
+// Zeichnet die Gegneranalyse (OpponentReportModel) als A4-PDF.
 // Nur Darstellung – Inhalte kommen fertig aus shared/report/OpponentReport.ts.
-import { jsPDF } from 'jspdf'
 import { COURT_SVG, SHOT_COLORS } from '~/utils/shots'
+import { C, CONTENT_W, PAGE, ReportPdf, type RGB } from './ReportPdf'
 import { ImageFit, OpponentReport, SHOT_RESULTS, SHOT_ZONES, ShotGeometry, ShotStats, TeamComparison, type Shot, type ShotResult, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
-
-type RGB = [number, number, number]
-const C = {
-  navy: [11, 37, 69] as RGB,
-  own: [224, 122, 31] as RGB,
-  opp: [47, 111, 176] as RGB,
-  text: [15, 23, 42] as RGB,
-  muted: [100, 116, 139] as RGB,
-  grid: [226, 232, 240] as RGB,
-  soft: [241, 245, 249] as RGB,
-  white: [255, 255, 255] as RGB,
-}
-const PAGE = { w: 210, h: 297, m: 14 }
-const CONTENT_W = PAGE.w - 2 * PAGE.m
 
 /** Foto eines Wurfbild-Bogens für den Anhang */
 export interface ReportImage {
@@ -28,10 +14,7 @@ export interface ReportImage {
   height: number
 }
 
-export class OpponentReportPdf {
-  private readonly doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  private y = PAGE.m
-
+export class OpponentReportPdf extends ReportPdf {
   private readonly images: ReportImage[]
   private readonly shots: Shot[]
   private readonly roster: Map<string, string>
@@ -40,13 +23,14 @@ export class OpponentReportPdf {
     private readonly m: OpponentReportModel,
     extras: { images?: ReportImage[]; shots?: Shot[]; roster?: Map<string, string> } = {},
   ) {
+    super()
     this.images = extras.images ?? []
     this.shots = extras.shots ?? []
     this.roster = extras.roster ?? new Map()
   }
 
-  render(): jsPDF {
-    this.header()
+  protected draw() {
+    this.cover()
     this.nextDuel()
     this.keyPoints()
     this.comparison()
@@ -57,37 +41,14 @@ export class OpponentReportPdf {
     this.positions()
     this.shotAnalysis()
     this.shotCharts()
-    this.footer()
-    return this.doc
-  }
-
-  blob(): Blob {
-    return this.render().output('blob')
   }
 
   // ---------- Abschnitte ----------
 
-  private header() {
-    const d = this.doc
-    d.setFillColor(...C.navy)
-    d.rect(0, 0, PAGE.w, 34, 'F')
-    d.setFillColor(...C.own)
-    d.rect(0, 34, PAGE.w, 1.2, 'F')
-    this.font(9, 'bold', C.white)
-    d.text('TRAINER', PAGE.m, 11)
-    const tw = d.getTextWidth('TRAINER')
-    d.setTextColor(...C.own)
-    d.text('BANK', PAGE.m + tw, 11)
-    this.font(9, 'normal', [203, 213, 225])
-    d.text('Gegneranalyse', PAGE.m + tw + d.getTextWidth('BANK') + 3, 11)
-    d.text(`Stand ${OpponentReportPdf.date(this.m.created)}`, PAGE.w - PAGE.m, 11, { align: 'right' })
-    this.font(20, 'bold', C.white)
-    d.text(this.fit(this.m.opponent, CONTENT_W), PAGE.m, 22)
-    this.font(9.5, 'normal', [203, 213, 225])
+  private cover() {
     const t = this.m.table
     const line = [this.m.league, t ? `Platz ${t.rank} · ${t.points} Punkte · ${t.goals} Tore · ${t.played} Spiele` : null, `für ${this.m.own}`].filter(Boolean).join('  ·  ')
-    d.text(this.fit(line, CONTENT_W), PAGE.m, 29)
-    this.y = 43
+    this.header('Gegneranalyse', this.m.created, this.m.opponent, line)
   }
 
   private nextDuel() {
@@ -99,7 +60,7 @@ export class OpponentReportPdf {
     this.font(8, 'bold', C.muted)
     d.text(g.home === this.m.own ? 'NÄCHSTES DUELL · HEIMSPIEL' : 'NÄCHSTES DUELL · AUSWÄRTS', PAGE.m + 4, this.y + 5.5)
     this.font(11, 'bold', C.text)
-    d.text(`${OpponentReportPdf.date(g.date, true)}, ${g.time} Uhr – ${g.home} vs. ${g.guest}`, PAGE.m + 4, this.y + 10.5)
+    d.text(`${ReportPdf.date(g.date, true)}, ${g.time} Uhr – ${g.home} vs. ${g.guest}`, PAGE.m + 4, this.y + 10.5)
     this.font(8.5, 'normal', C.muted)
     d.text(this.fit(g.venue || 'Halle noch offen', CONTENT_W - 8), PAGE.m + 4, this.y + 14.2)
     this.y += 22
@@ -108,24 +69,14 @@ export class OpponentReportPdf {
   private keyPoints() {
     if (!this.m.keyPoints.length) return
     this.title('Auf einen Blick')
-    const d = this.doc
-    this.font(9.5, 'normal', C.text)
-    for (const p of this.m.keyPoints) {
-      const lines = d.splitTextToSize(p, CONTENT_W - 5) as string[]
-      this.ensure(lines.length * 4.4 + 1.5)
-      d.setFillColor(...C.own)
-      d.circle(PAGE.m + 1.2, this.y - 1.1, 0.8, 'F')
-      d.text(lines, PAGE.m + 5, this.y)
-      this.y += lines.length * 4.4 + 1.5
-    }
-    this.y += 3
+    this.bullets(this.m.keyPoints.map((text) => ({ text, color: C.own })))
   }
 
   private comparison() {
     const rows = this.m.metrics.filter((r) => r.own != null || r.opp != null)
     if (!rows.length) return
     this.title(`Wir im Vergleich`, 'Saisonwerte pro Spiel')
-    this.legend()
+    this.legend(this.m.own, this.m.opponent)
     const d = this.doc
     const labelW = 52
     const valueW = 16
@@ -158,7 +109,7 @@ export class OpponentReportPdf {
     if (!own.length && !opp.length) return
     const h = 46
     this.title('Punkteverlauf', 'Punkte nach jedem Spiel', h + 8)
-    if (own.length) this.legend()
+    if (own.length) this.legend(this.m.own, this.m.opponent)
     const d = this.doc
     const x0 = PAGE.m + 8
     const x1 = PAGE.w - PAGE.m
@@ -196,7 +147,7 @@ export class OpponentReportPdf {
     if (!this.m.withReport || !s.scored.opp.length) return
     const h = 34
     this.title('Tore nach Spielphase', 'je 10 Minuten, Schnitt pro Spiel mit Spielbericht', h + 14)
-    if (s.scored.own.length) this.legend()
+    if (s.scored.own.length) this.legend(this.m.own, this.m.opponent)
     const w = (CONTENT_W - 8) / 2
     this.groupedBars('Erzielt', s.labels, s.scored, PAGE.m, w, h)
     this.groupedBars('Kassiert', s.labels, s.conceded, PAGE.m + w + 8, w, h)
@@ -214,7 +165,7 @@ export class OpponentReportPdf {
       this.y += 4.5
       for (const f of form) {
         this.ensure(5)
-        const color: RGB = f.result === 'S' ? [22, 163, 74] : f.result === 'N' ? [220, 38, 38] : C.muted
+        const color: RGB = f.result === 'S' ? C.good : f.result === 'N' ? C.bad : C.muted
         d.setFillColor(...color)
         d.roundedRect(PAGE.m, this.y - 3.2, 5, 4.2, 0.8, 0.8, 'F')
         this.font(8, 'bold', C.white)
@@ -301,53 +252,13 @@ export class OpponentReportPdf {
     }
   }
 
-  private footer() {
-    const d = this.doc
-    const pages = d.getNumberOfPages()
-    for (let i = 1; i <= pages; i++) {
-      d.setPage(i)
-      this.font(7.5, 'normal', C.muted)
-      d.text('Daten: handball4all · erstellt mit Trainerbank', PAGE.m, PAGE.h - 7)
-      d.text(`Seite ${i} von ${pages}`, PAGE.w - PAGE.m, PAGE.h - 7, { align: 'right' })
-    }
-  }
-
   // ---------- Bausteine ----------
-
-  private groupedBars(label: string, labels: string[], v: { own: number[]; opp: number[] }, x0: number, w: number, h: number) {
-    const d = this.doc
-    const top = this.y + 2
-    const bottom = top + h
-    const max = Math.max(1, ...v.own, ...v.opp)
-    this.font(8.5, 'bold', C.text)
-    d.text(label, x0, this.y)
-    d.setDrawColor(...C.grid)
-    d.setLineWidth(0.3)
-    d.line(x0, bottom, x0 + w, bottom)
-    const slot = w / labels.length
-    const both = v.own.length > 0
-    const bw = both ? Math.min(4, slot / 2 - 1) : Math.min(6, slot - 3)
-    labels.forEach((l, i) => {
-      const cx = x0 + slot * i + slot / 2
-      const bars: [number, RGB][] = both ? [[v.own[i] ?? 0, C.own], [v.opp[i] ?? 0, C.opp]] : [[v.opp[i] ?? 0, C.opp]]
-      bars.forEach(([val, color], bi) => {
-        const bh = (val / max) * (h - 5)
-        const bx = both ? cx - bw - 0.3 + bi * (bw + 0.6) : cx - bw / 2
-        d.setFillColor(...color)
-        if (bh > 0) d.roundedRect(bx, bottom - bh, bw, bh, 0.5, 0.5, 'F')
-        this.font(6.5, 'normal', C.muted)
-        d.text(val.toLocaleString('de-DE'), bx + bw / 2, bottom - bh - 1, { align: 'center' })
-      })
-      this.font(6.5, 'normal', C.muted)
-      d.text(l, cx, bottom + 3.5, { align: 'center' })
-    })
-  }
 
   private gameLine(g: ReportGame) {
     const d = this.doc
     this.ensure(5)
     this.font(9, 'normal', C.muted)
-    d.text(OpponentReportPdf.date(g.date), PAGE.m, this.y)
+    d.text(ReportPdf.date(g.date), PAGE.m, this.y)
     this.font(9, 'normal', C.text)
     d.text(this.fit(`${g.home} – ${g.guest}`, CONTENT_W - 50), PAGE.m + 24, this.y)
     this.font(9, 'bold', C.text)
@@ -355,55 +266,11 @@ export class OpponentReportPdf {
     this.y += 5.2
   }
 
-  private legend() {
-    const d = this.doc
-    let x = PAGE.m
-    for (const [label, color] of [[this.m.own, C.own], [this.m.opponent, C.opp]] as const) {
-      d.setFillColor(...color)
-      d.roundedRect(x, this.y - 2.4, 2.8, 2.8, 0.5, 0.5, 'F')
-      this.font(8, 'normal', C.muted)
-      d.text(label, x + 4, this.y)
-      x += 4 + d.getTextWidth(label) + 7
-    }
-    this.y += 5
-  }
-
-  /** Abschnittstitel; need = Platz, der mit dem Titel zusammenbleiben soll */
-  private title(text: string, sub?: string, need = 11) {
-    this.ensure(7 + need)
-    const d = this.doc
-    this.font(12.5, 'bold', C.navy)
-    d.text(text, PAGE.m, this.y)
-    if (sub) {
-      this.font(8, 'normal', C.muted)
-      d.text(this.fit(sub, CONTENT_W - d.getTextWidth(text) - 4), PAGE.w - PAGE.m, this.y, { align: 'right' })
-    }
-    d.setDrawColor(...C.grid)
-    d.setLineWidth(0.3)
-    d.line(PAGE.m, this.y + 1.8, PAGE.w - PAGE.m, this.y + 1.8)
-    this.y += 7
-  }
-
-  /** Neue Seite, falls nicht mehr genug Platz ist; true = Seite gewechselt */
-  private ensure(height: number) {
-    if (this.y + height <= PAGE.h - 14) return false
-    this.doc.addPage()
-    this.y = PAGE.m + 4
-    return true
-  }
-
-  private font(size: number, style: 'normal' | 'bold' | 'italic', color: RGB) {
-    this.doc.setFont('helvetica', style)
-    this.doc.setFontSize(size)
-    this.doc.setTextColor(...color)
-  }
-
   /** Digitale Würfe: Gesamtbild + Tabelle, danach ein kleines Feld je Rückennummer (wie der Papierbogen) */
   private shotAnalysis() {
     if (!this.shots.length) return
+    this.newPage()
     const d = this.doc
-    d.addPage()
-    this.y = PAGE.m + 4
     const team = ShotStats.tally(this.shots)
     this.title('Würfe ausgewertet', `${team.shots} Würfe · ${team.goals} Tore${team.quote != null ? ` (${team.quote} %)` : ''} · aus euren Wurfbildern`, 0)
     this.shotLegend()
@@ -462,7 +329,7 @@ export class OpponentReportPdf {
     let x = PAGE.m
     this.font(8, 'normal', C.muted)
     for (const [k, label] of Object.entries(SHOT_RESULTS) as [ShotResult, string][]) {
-      d.setFillColor(...OpponentReportPdf.rgb(SHOT_COLORS[k]))
+      d.setFillColor(...ReportPdf.rgb(SHOT_COLORS[k]))
       d.circle(x + 1.3, this.y - 1, 1.3, 'F')
       d.text(label, x + 3.6, this.y)
       x += d.getTextWidth(label) + 9
@@ -505,7 +372,7 @@ export class OpponentReportPdf {
     d.setLineDashPattern([], 0)
     d.line(X(-0.5), Y(7), X(0.5), Y(7))
     for (const s of shots) {
-      const c = OpponentReportPdf.rgb(SHOT_COLORS[s.result])
+      const c = ReportPdf.rgb(SHOT_COLORS[s.result])
       const from = s.sevenM ? ShotGeometry.SEVEN_M : s
       d.setDrawColor(...c)
       d.setFillColor(...c)
@@ -525,18 +392,12 @@ export class OpponentReportPdf {
     return vb.h * k
   }
 
-  private static rgb(hex: string): RGB {
-    const n = Number.parseInt(hex.slice(1), 16)
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
-  }
-
   /** Je Wurfbild eine Seite, Foto so groß wie möglich */
   private shotCharts() {
     const d = this.doc
     for (const img of this.images) {
-      d.addPage()
-      this.y = PAGE.m + 4
-      this.title('Wurfbild', `${OpponentReportPdf.date(img.date)} · ${img.title}`, 0)
+      this.newPage()
+      this.title('Wurfbild', `${ReportPdf.date(img.date)} · ${img.title}`, 0)
       let top = this.y
       if (img.notes) {
         this.font(9, 'normal', C.text)
@@ -548,18 +409,6 @@ export class OpponentReportPdf {
       const size = ImageFit.contain({ width: img.width, height: img.height }, box, true)
       d.addImage(img.dataUrl, 'JPEG', PAGE.m + (CONTENT_W - size.width) / 2, top, size.width, size.height, undefined, 'FAST')
     }
-  }
-
-  /** Text auf Breite kürzen (mit …) */
-  private fit(text: string, width: number) {
-    if (this.doc.getTextWidth(text) <= width) return text
-    let t = text
-    while (t.length > 1 && this.doc.getTextWidth(t + '…') > width) t = t.slice(0, -1)
-    return t.trimEnd() + '…'
-  }
-
-  static date(iso: string, long = false) {
-    return new Date(iso + 'T12:00:00').toLocaleDateString('de-DE', long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { weekday: 'short', day: '2-digit', month: '2-digit', year: '2-digit' })
   }
 
   static fileName(m: OpponentReportModel) {

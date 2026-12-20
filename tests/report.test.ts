@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { LeagueMapper, OpponentReport, ReportParser, TeamSeasonAnalyzer, type PlayerMeta } from '../shared'
+import { GameAnalyzer, GameReport, LeagueMapper, OpponentReport, ReportParser, TeamSeasonAnalyzer, type PlayerMeta } from '../shared'
 
 const text = readFileSync(new URL('./fixtures/report.txt', import.meta.url), 'utf8')
 const base = {
@@ -44,5 +44,36 @@ describe('OpponentReport', () => {
   })
   test('Dateiname', () => {
     expect(OpponentReport.fileName({ opponent: 'TSV Großgartach/Ä 2', created: '2026-12-19' })).toBe('Gegneranalyse_TSV-Grossgartach-A-2_2026-12-19.pdf')
+  })
+})
+
+describe('GameReport', () => {
+  const report = reports.get('99')!
+  const analysis = GameAnalyzer.analyze(report, { home: 'TV Musterstadt', guest: 'SU Beispielh. 2' })
+  const metaOf = (team: string) => (team === 'TV Musterstadt' ? meta : new Map<string, PlayerMeta>())
+  const m = GameReport.build({ game: games[0]!, league: 'Testliga', own: 'SU Beispielh. 2', analysis, spectators: 80, meta: metaOf, note: { rating: 4, notes: ' Abwehr gut ' }, today: '2026-12-20' })
+
+  test('Kopf und Sicht der eigenen Mannschaft', () => {
+    expect(m).toMatchObject({ score: '6:5', halftime: '3:3', side: 'guest', own: 'SU Beispielh. 2', opp: 'TV Musterstadt', involved: true, spectators: 80, venue: 'Musterhalle, Musterstadt' })
+    expect(m.teams.map((t) => t.name)).toEqual(['SU Beispielh. 2', 'TV Musterstadt'])
+    expect(m.compare[0]).toEqual({ label: 'Feldtore', own: analysis.guest.fieldGoals, opp: analysis.home.fieldGoals })
+  })
+  test('Spieler mit Infos und Spielverlauf', () => {
+    const anna = m.teams[1]!.players[0]!
+    expect(anna).toMatchObject({ name: 'Anna Beispiel', position: 'RL', tags: ['U21', 'Linkshand'], goals: 4, sevenM: '2/3' })
+    expect(m.flow.at(-1)?.diff).toBe(-1)
+    expect(m.insights.length).toBeGreaterThan(0)
+  })
+  test('Notizen nur bei eigenem Spiel', () => {
+    expect(m).toMatchObject({ rating: 4, notes: 'Abwehr gut' })
+    const neutral = GameReport.build({ game: games[0]!, league: '', own: 'Andere', analysis, meta: metaOf, note: { rating: 4, notes: 'x' }, today: '2026-12-20' })
+    expect(neutral).toMatchObject({ involved: false, side: 'home', rating: null, notes: null })
+  })
+  test('ohne Spielbericht', () => {
+    const plain = GameReport.build({ game: games[0]!, league: '', own: 'SU Beispielh. 2', analysis: null, meta: metaOf, today: '2026-12-20' })
+    expect(plain).toMatchObject({ hasReport: false, teams: [], flow: [], compare: [] })
+  })
+  test('Dateiname', () => {
+    expect(GameReport.fileName({ date: '2026-09-20', home: 'TV Musterstadt', guest: 'SU Beispielh. 2' })).toBe('Spiel_2026-09-20_TV-Musterstadt_vs_SU-Beispielh-2.pdf')
   })
 })
