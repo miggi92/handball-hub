@@ -19,6 +19,7 @@ const zoom = ref(false)
 const confirm = ref(false)
 const busy = ref(false)
 const toast = useToast()
+const goalMark = useGoalMark()
 const hasShots = computed(() => !!props.entry?.chart.shots.length)
 watch(open, (o) => {
   zoom.value = false
@@ -55,6 +56,9 @@ async function del() {
           <p v-else class="rounded-xl bg-(--ui-bg-elevated) p-4 text-center text-sm text-(--ui-text-muted)">
             Noch keine Würfe eingetragen.<template v-if="url && canRecognize"> Lass sie aus dem Foto erkennen oder trag sie selbst ein.</template>
           </p>
+          <UFormField v-if="url && canRecognize" label="Zeichen auf dem Bogen" description="Gilt für „Aus Foto erkennen“.">
+            <USelect v-model="goalMark" :items="GOAL_MARK_ITEMS" class="w-full" />
+          </UFormField>
           <div class="flex flex-wrap gap-2">
             <UButton icon="i-lucide-pencil" @click="emit('edit', entry.chart)">{{ hasShots ? 'Würfe bearbeiten' : 'Würfe eintragen' }}</UButton>
             <UButton v-if="url && canRecognize" variant="soft" icon="i-lucide-scan-text" :loading="recognizing" @click="emit('recognize', entry.chart)">

@@ -23,4 +23,4 @@ export { ShotChartCatalog, type ShotChartInfo, type ShotChartEntry } from './sho
 export * from './shotcharts/types'
 export { ShotGeometry, type Point } from './shotcharts/ShotGeometry'
 export { ShotStats, type ShotTally, type PlayerShots } from './shotcharts/ShotStats'
-export { ShotSheetConverter, type RecognizedSheet, type ShotMark, type PixelBox, type PixelPoint } from './shotcharts/ShotSheetConverter'
+export { ShotSheetConverter, type RecognizedSheet, type ShotMark, type GoalMark, type PixelBox, type PixelPoint } from './shotcharts/ShotSheetConverter'

@@ -1,6 +1,6 @@
 // Wurfbilder einer eigenen Mannschaft gegen einen Gegner: laden, anlegen (Foto und/oder Würfe), ändern, löschen,
 // Würfe aus dem Foto erkennen lassen.
-import { ShotChartCatalog, ShotSheetConverter, type Game, type RecognizedSheet, type Shot } from '#shared'
+import { ShotChartCatalog, ShotSheetConverter, type Game, type GoalMark, type RecognizedSheet, type Shot } from '#shared'
 import type { NewShotChart, ShotChartRecord } from '~/repositories/TrainerRepository'
 import type { ReportImage } from '~/services/OpponentReportPdf'
 import { ImageCompressor } from '~/services/ImageCompressor'
@@ -51,7 +51,7 @@ export function useShotCharts(teamId: MaybeRefOrGetter<string>, opponent: MaybeR
   }
 
   /** Würfe aus dem gespeicherten Foto erkennen (Server, Claude) – ersetzt die Würfe des Wurfbilds nicht, gibt sie nur zurück */
-  async function recognize(chart: ShotChartRecord, goalMark: 'o' | 'x'): Promise<Shot[]> {
+  async function recognize(chart: ShotChartRecord, goalMark: GoalMark): Promise<Shot[]> {
     const url = (await repo.shotChartUrls([chart])).get(chart.id)
     if (!url || !chart.width || !chart.height) throw new Error('Kein Foto vorhanden')
     const dataUrl = url.startsWith('data:') ? url : await toDataUrl(url)

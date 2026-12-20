@@ -72,7 +72,8 @@ function tap(e: PointerEvent) {
       <line v-if="d.to" :x1="d.from.x" :y1="d.from.y" :x2="d.to.x" :y2="d.to.y" :stroke="d.color" stroke-width="0.09" stroke-linecap="round" />
       <circle :cx="d.from.x" :cy="d.from.y" r="0.22" :fill="d.color" />
       <template v-if="d.to">
-        <circle v-if="d.s.result === 'goal'" :cx="d.to.x" :cy="d.to.y" r="0.28" fill="none" :stroke="d.color" stroke-width="0.12" />
+        <circle v-if="d.s.result === 'unknown'" :cx="d.to.x" :cy="d.to.y" r="0.2" :fill="d.color" />
+        <circle v-else-if="d.s.result === 'goal'" :cx="d.to.x" :cy="d.to.y" r="0.28" fill="none" :stroke="d.color" stroke-width="0.12" />
         <path v-else :d="`M${d.to.x - 0.22} ${d.to.y - 0.22} L${d.to.x + 0.22} ${d.to.y + 0.22} M${d.to.x - 0.22} ${d.to.y + 0.22} L${d.to.x + 0.22} ${d.to.y - 0.22}`" :stroke="d.color" stroke-width="0.12" />
       </template>
     </g>

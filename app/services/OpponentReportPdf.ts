@@ -272,7 +272,7 @@ export class OpponentReportPdf extends ReportPdf {
     this.newPage()
     const d = this.doc
     const team = ShotStats.tally(this.shots)
-    this.title('Würfe ausgewertet', `${team.shots} Würfe · ${team.goals} Tore${team.quote != null ? ` (${team.quote} %)` : ''} · aus euren Wurfbildern`, 0)
+    this.title('Würfe ausgewertet', `${team.shots} Würfe · ${team.goals} Tore${team.quote != null ? ` (${team.quote} %)` : ''}${team.open ? ` · ${team.open} offen` : ''} · aus euren Wurfbildern`, 0)
     this.shotLegend()
     // links das Gesamtbild, rechts die Tabelle
     const courtW = 78
@@ -328,7 +328,9 @@ export class OpponentReportPdf extends ReportPdf {
     const d = this.doc
     let x = PAGE.m
     this.font(8, 'normal', C.muted)
+    const open = this.shots.some((s) => s.result === 'unknown')
     for (const [k, label] of Object.entries(SHOT_RESULTS) as [ShotResult, string][]) {
+      if (k === 'unknown' && !open) continue
       d.setFillColor(...ReportPdf.rgb(SHOT_COLORS[k]))
       d.circle(x + 1.3, this.y - 1, 1.3, 'F')
       d.text(label, x + 3.6, this.y)
@@ -343,6 +345,12 @@ export class OpponentReportPdf extends ReportPdf {
     d.line(x, this.y - 2, x + 2, this.y)
     d.line(x, this.y, x + 2, this.y - 2)
     d.text('kein Tor', x + 3, this.y)
+    if (open) {
+      x += d.getTextWidth('kein Tor') + 6
+      d.setFillColor(...C.muted)
+      d.circle(x + 0.8, this.y - 1, 0.7, 'F')
+      d.text('offen', x + 2.5, this.y)
+    }
     this.y += 5
   }
 
@@ -383,7 +391,8 @@ export class OpponentReportPdf extends ReportPdf {
       d.line(X(from.x), Y(from.y), X(t.x), Y(t.y))
       d.setLineWidth(0.35)
       const r = Math.max(0.6, 0.25 * k)
-      if (s.result === 'goal') d.circle(X(t.x), Y(t.y), r, 'S')
+      if (s.result === 'unknown') d.circle(X(t.x), Y(t.y), r * 0.7, 'F')
+      else if (s.result === 'goal') d.circle(X(t.x), Y(t.y), r, 'S')
       else {
         d.line(X(t.x) - r, Y(t.y) - r, X(t.x) + r, Y(t.y) + r)
         d.line(X(t.x) - r, Y(t.y) + r, X(t.x) + r, Y(t.y) - r)

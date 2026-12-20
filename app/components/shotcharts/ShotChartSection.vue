@@ -35,7 +35,7 @@ async function create(f: File | null, info: ShotChartCreate) {
 
 // --- Erkennen (dauert bis ~1–2 Minuten; läuft im Hintergrund weiter)
 const recognizing = ref<string | null>(null)
-async function runRecognition(chart: ShotChartRecord, goalMark = storedMark()) {
+async function runRecognition(chart: ShotChartRecord, goalMark = storedMark.value) {
   recognizing.value = chart.id
   try {
     const shots = await recognize(chart, goalMark)
@@ -52,7 +52,7 @@ async function runRecognition(chart: ShotChartRecord, goalMark = storedMark()) {
     recognizing.value = null
   }
 }
-const storedMark = (): 'o' | 'x' => (localStorage.getItem('trainerbank-goal-mark') === 'x' ? 'x' : 'o')
+const storedMark = useGoalMark()
 
 // --- Editor
 const editor = reactive<{ open: boolean; chart: ShotChartRecord | null; initial: Shot[] }>({ open: false, chart: null, initial: [] })

@@ -1,7 +1,8 @@
 // Digitale Würfe (selbst eingetragen oder aus einem Foto erkannt).
 // Koordinaten wie auf dem Wurfbild-Bogen: Tor oben, Blick in Angriffsrichtung.
 
-export type ShotResult = 'goal' | 'saved' | 'miss' | 'blocked'
+/** unknown = Bogen unterscheidet nicht zwischen Tor und Fehlwurf, Ergebnis noch offen */
+export type ShotResult = 'goal' | 'saved' | 'miss' | 'blocked' | 'unknown'
 
 export interface Shot {
   id: string
@@ -21,6 +22,7 @@ export const SHOT_RESULTS: Record<ShotResult, string> = {
   saved: 'Gehalten',
   miss: 'Vorbei',
   blocked: 'Geblockt',
+  unknown: 'Offen',
 }
 
 export type ShotZone = 'LA' | 'RL' | 'RM' | 'RR' | 'RA' | 'KM' | '7m'

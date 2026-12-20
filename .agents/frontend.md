@@ -68,3 +68,9 @@ Mobile first (Ziel: Bedienung am Smartphone, als Home-Bildschirm-App). Nuxt UI 4
 
 ## Wurfbilder
 Foto hochladen (optional automatisch erkennen) oder Würfe selbst eintragen – Details in `wurfbilder.md`.
+
+## Update-Meldung
+`plugins/update.client.ts` + `services/UpdateWatcher.ts`: vergleicht `runtimeConfig.app.buildId` mit
+`/_nuxt/builds/latest.json` (beim Zurückkehren in die App und alle 30 Min.; Datei ist „immutable“ gecacht → Cache-Buster
++ `no-store`). Bei neuer Version Toast „Neue Version verfügbar“ mit „Neu laden“. Wichtig für die installierte App, die im
+Hintergrund weiterläuft. Icons, die nur in `.ts` vorkommen, in `nuxt.config.ts` unter `icon.clientBundle.icons` eintragen.
