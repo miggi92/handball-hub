@@ -1,4 +1,6 @@
 // Trainerbank – Nuxt 4 + Nuxt UI + Supabase. Entscheidungen: .agents/entscheidungen.md
+import { readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 const supabaseUrl = process.env.NUXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
 /** Ohne Supabase-Konfiguration läuft die App im Demo-Modus (Daten im Browser, kein Login). */
 const demo = !supabaseUrl || process.env.NUXT_PUBLIC_DEMO === 'true'
@@ -25,7 +27,20 @@ export default defineNuxtConfig({
     },
   },
   // Bilderkennung kann bis zu ~2 Minuten dauern
-  nitro: { vercel: { functions: { maxDuration: 300 } } },
+  nitro: {
+    vercel: { functions: { maxDuration: 300 } },
+  },
+  hooks: {
+    // Liste der App-Dateien für den Service Worker (Offline-Modus, siehe public/sw.js); läuft, bevor der Server
+    // die Liste seiner öffentlichen Dateien festlegt
+    'nitro:build:public-assets'(nitro) {
+      const dir = join(nitro.options.output.publicDir, '_nuxt')
+      const assets = readdirSync(dir)
+        .filter((f) => /\.(js|css|woff2)$/.test(f))
+        .map((f) => `/_nuxt/${f}`)
+      writeFileSync(join(nitro.options.output.publicDir, 'sw-assets.json'), JSON.stringify({ assets }))
+    },
+  },
   supabase: {
     // Platzhalter im Demo-Modus, damit das Modul startet; es wird dann nicht benutzt
     url: supabaseUrl || 'http://localhost:54321',

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { MemberRole } from '#shared'
+import { StoredSession } from '~/services/StoredSession'
 import type { GameNoteRecord, InviteInfo, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
 /** Speichert in Supabase (teams, team_members, team_invites, players, game_notes, shot_charts + Bucket shot-charts). RLS regelt, wer was sieht. */
@@ -10,6 +11,9 @@ export class SupabaseTrainerRepository implements TrainerRepository {
   constructor(private readonly db: SupabaseClient) {}
 
   async currentUserId() {
+    // zuerst die gespeicherte Anmeldung: getSession() würde eine abgelaufene Sitzung erst erneuern (ohne Netz bis ~30 s)
+    const stored = await StoredSession.read(this.db)
+    if (stored) return stored.user.id
     const { data } = await this.db.auth.getSession()
     return data.session?.user.id ?? null
   }
@@ -112,7 +116,7 @@ export class SupabaseTrainerRepository implements TrainerRepository {
   }
 
   async addShotChart(c: NewShotChart, image: Blob | null) {
-    const id = crypto.randomUUID()
+    const id = c.id ?? crypto.randomUUID()
     const bucket = this.db.storage.from(SupabaseTrainerRepository.BUCKET)
     let path: string | null = null
     if (image) {
