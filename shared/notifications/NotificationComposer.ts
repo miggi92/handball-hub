@@ -1,5 +1,7 @@
 // Formuliert aus Spielplan-Änderungen die Push-Nachrichten für eine Mannschaft.
-import type { Game } from '../h4a/types'
+import { isPlayed } from '../h4a/schedule/LeagueMapper'
+import type { Game, TableRow } from '../h4a/types'
+import { H4A } from '../h4a/util'
 import type { MovedField, NotifyTeam, PushMessage, ScheduleChange } from './types'
 
 const FIELD_LABELS: Record<MovedField, string> = { date: 'Datum', time: 'Anpfiff', venue: 'Halle' }
@@ -10,17 +12,46 @@ export class NotificationComposer {
     return changes.filter((c) => NotificationComposer.involves(team, c.game)).map((c) => NotificationComposer.change(team, c))
   }
 
-  /** Erinnerungen für die Spiele dieser Mannschaft von morgen */
-  static reminders(team: NotifyTeam, games: Game[]): PushMessage[] {
+  /**
+   * Erinnerungen am Vorabend für die Spiele dieser Mannschaft von morgen: Halle + Kurzinfo zum Gegner,
+   * Antippen öffnet die Gegneranalyse, Knöpfe „Gegner-PDF“ und „Route“.
+   * league: Tabelle und Spielplan der Liga für die Kurzinfo (optional)
+   */
+  static reminders(team: NotifyTeam, games: Game[], league?: { table: TableRow[]; games: Game[] }): PushMessage[] {
     return games
       .filter((g) => NotificationComposer.involves(team, g))
-      .map((g) => ({
-        kind: 'reminders' as const,
-        title: `Morgen ${g.time} Uhr: ${NotificationComposer.opponentLine(team, g)}`,
-        body: [g.venue.name, g.venue.town].filter(Boolean).join(', ') || 'Halle noch offen',
-        url: `/teams/${team.id}/spiel/${g.id}`,
-        tag: `reminder-${team.id}-${g.id}`,
-      }))
+      .map((g) => {
+        const opp = g.home === team.teamName ? g.guest : g.home
+        const analysis = `/teams/${team.id}/gegner/${encodeURIComponent(opp)}`
+        const venue = [g.venue.name, g.venue.town].filter(Boolean).join(', ') || 'Halle noch offen'
+        const info = league ? NotificationComposer.opponentInfo(opp, league.table, league.games) : ''
+        const actions = [{ action: 'pdf', title: 'Gegner-PDF', url: `${analysis}?pdf=1` }]
+        if (g.venue.name || g.venue.town) actions.push({ action: 'route', title: 'Route', url: H4A.mapsUrl(g.venue) })
+        return {
+          kind: 'reminders' as const,
+          title: `Morgen ${g.time} Uhr: ${NotificationComposer.opponentLine(team, g)}`,
+          body: info ? `${venue}\nGegner: ${info}` : venue,
+          url: analysis,
+          tag: `reminder-${team.id}-${g.id}`,
+          actions,
+        }
+      })
+  }
+
+  /** "3. Platz · 14:4 Punkte · Form S S N U S" (Form: letzte 5 Spiele, neuestes rechts) */
+  static opponentInfo(opp: string, table: TableRow[], games: Game[]) {
+    const row = table.find((r) => r.short === opp)
+    const form = games
+      .filter((g) => isPlayed(g) && (g.home === opp || g.guest === opp))
+      .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+      .slice(-5)
+      .map((g) => {
+        const diff = (g.homeGoals! - g.guestGoals!) * (g.home === opp ? 1 : -1)
+        return diff > 0 ? 'S' : diff < 0 ? 'N' : 'U'
+      })
+    return [row ? `${row.rank}. Platz` : '', row ? `${row.pointsPlus}:${row.pointsMinus} Punkte` : '', form.length ? `Form ${form.join(' ')}` : '']
+      .filter(Boolean)
+      .join(' · ')
   }
 
   static involves(team: NotifyTeam, g: Game) {

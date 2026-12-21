@@ -99,14 +99,20 @@ self.addEventListener('push', (event) => {
       icon: '/icon-192.png',
       badge: '/icon-192.png',
       lang: 'de',
-      data: { url: msg.url || '/' },
+      // Knöpfe (Android/Chrome): z. B. „Gegner-PDF“, „Route“
+      actions: Array.isArray(msg.actions) ? msg.actions.slice(0, 2).map((a) => ({ action: a.action, title: a.title })) : [],
+      data: { url: msg.url || '/', actions: msg.actions || [] },
     }),
   )
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href
+  const data = event.notification.data || {}
+  const action = (data.actions || []).find((a) => a.action === event.action)
+  const url = new URL(action?.url || data.url || '/', self.location.origin).href
+  // fremde Adressen (Karten) in neuem Fenster/der Karten-App öffnen
+  if (!url.startsWith(self.location.origin)) return event.waitUntil(self.clients.openWindow(url))
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
       const win = wins.find((w) => w.url.startsWith(self.location.origin))
