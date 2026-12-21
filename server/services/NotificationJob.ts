@@ -120,7 +120,7 @@ export class NotificationJob {
     const messages = new Map<string, PushMessage[]>()
     for (const t of teams) {
       const team = { id: t.id, teamName: t.team_name }
-      const list = [...NotificationComposer.changes(team, changes), ...NotificationComposer.reminders(team, due)]
+      const list = [...NotificationComposer.changes(team, changes), ...NotificationComposer.reminders(team, due, league)]
       if (!list.length) continue
       for (const user of this.recipients.get(t.id) ?? [t.owner_id]) messages.set(user, [...(messages.get(user) ?? []), ...list])
     }

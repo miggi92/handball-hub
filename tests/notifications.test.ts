@@ -81,5 +81,21 @@ describe('NotificationComposer', () => {
     expect(moved!.body).toBe('Anpfiff geändert – jetzt So 20.12.26 18:30 Uhr, Musterhalle')
     const [r] = NotificationComposer.reminders(team, [after])
     expect(r).toMatchObject({ kind: 'reminders', title: 'Morgen 18:30 Uhr: bei TV Musterstadt', body: 'Musterhalle, Musterstadt' })
+    // Antippen öffnet die Gegneranalyse, Knöpfe für PDF und Route
+    expect(r!.url).toBe('/teams/t1/gegner/TV%20Musterstadt')
+    expect(r!.actions?.map((a) => a.action)).toEqual(['pdf', 'route'])
+    expect(r!.actions![0]!.url).toBe('/teams/t1/gegner/TV%20Musterstadt?pdf=1')
+    expect(r!.actions![1]!.url).toMatch(/^https:\/\/www\.google\.com\/maps/)
+  })
+  test('Erinnerung mit Kurzinfo zum Gegner (Platz, Punkte, Form)', () => {
+    const next = game()
+    const played = [
+      game({ id: '1', date: '2026-11-01', home: 'TV Musterstadt', guest: 'X', homeGoals: 30, guestGoals: 20 }),
+      game({ id: '2', date: '2026-11-08', home: 'Y', guest: 'TV Musterstadt', homeGoals: 25, guestGoals: 20 }),
+      game({ id: '3', date: '2026-11-15', home: 'TV Musterstadt', guest: 'Z', homeGoals: 22, guestGoals: 22 }),
+    ]
+    const table = [{ rank: 3, teamId: 'x', team: 'TV Musterstadt', short: 'TV Musterstadt', played: 3, won: 1, draw: 1, lost: 1, goalsFor: 72, goalsAgainst: 67, pointsPlus: 3, pointsMinus: 3 }]
+    const [r] = NotificationComposer.reminders(team, [next], { table, games: [...played, next] })
+    expect(r!.body).toBe('Musterhalle, Musterstadt\nGegner: 3. Platz · 3:3 Punkte · Form S N U')
   })
 })

@@ -53,6 +53,13 @@ async function sharePdf() {
   }
 }
 
+// aus der Erinnerung am Vorabend („Gegner-PDF“): Teilen hervorheben – das Teilen selbst braucht einen Fingertipp
+const fromReminder = computed(() => route.query.pdf === '1')
+const reminderTitle = computed(() => {
+  const d = nextDuel.value ? daysUntil(nextDuel.value.date) : null
+  return d === 0 ? 'Spiel heute' : d === 1 ? 'Spiel morgen' : 'Nächstes Spiel'
+})
+
 const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) => !isPlayed(g) && (g.home === opponent.value || g.guest === opponent.value)).slice(0, 3))
 </script>
 
@@ -66,8 +73,14 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
       </div>
     </div>
 
+    <div v-if="fromReminder" class="space-y-2 rounded-2xl bg-(--ui-primary)/10 p-3 ring ring-(--ui-primary)/30">
+      <p class="text-sm font-medium"><UIcon name="i-lucide-bell-ring" class="size-4 align-[-3px]" /> {{ reminderTitle }} – Gegneranalyse fürs Team</p>
+      <p class="text-xs text-(--ui-text-muted)">Als PDF an die Mannschaft schicken, z. B. in die Team-Gruppe. Diese Seite ist jetzt auch ohne Netz in der Halle verfügbar.</p>
+      <UButton block icon="i-lucide-share-2" label="Gegner-PDF teilen" :loading="sharing" :disabled="!season" @click="sharePdf" />
+      <p v-if="!season" class="text-xs text-(--ui-text-muted)">Statistik wird geladen …</p>
+    </div>
     <UButton
-      v-if="season"
+      v-else-if="season"
       block
       color="neutral"
       variant="outline"

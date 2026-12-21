@@ -26,7 +26,16 @@ Web-Push (VAPID) ohne Fremddienst. Ereignisse je Mannschaft des Trainers:
      Andere Fehler (auch 404) werden nur geloggt – Status + Antwort stehen im Vercel-Log.
    - Erster Lauf einer Liga legt nur den Snapshot an (keine Nachrichtenflut).
 4. **Service Worker** zeigt die Nachricht (`tag` ersetzt ältere zum selben Spiel) und öffnet beim Antippen `url`
-   (Spielseite `/teams/:id/spiel/:gameId`).
+   (Spielseite `/teams/:id/spiel/:gameId`, Erinnerung: Gegneranalyse). Knöpfe (`actions`, nur Android/Chrome)
+   öffnen ihre eigene `url`; fremde Adressen (Karten) in einem neuen Fenster.
+
+## Erinnerung am Vorabend
+- Titel „Morgen 18:00 Uhr: gegen/bei …“, Text: Halle und Kurzinfo zum Gegner aus der Liga
+  (`NotificationComposer.opponentInfo`: Platz, Punkte, Form der letzten 5 Spiele).
+- Antippen → Gegneranalyse. Knöpfe: „Gegner-PDF“ → `/teams/:id/gegner/:name?pdf=1` (Seite zeigt oben eine Karte
+  „Gegner-PDF teilen“; das Teilen selbst braucht einen Fingertipp, Browser erlauben es nicht automatisch) und
+  „Route“ → Google Maps zur Halle.
+- Nebeneffekt: Wer die Seite am Vorabend öffnet, hat sie in der Halle offline (siehe `offline.md`).
 
 `POST /api/push/test` schickt eine Testnachricht an alle Geräte des angemeldeten Trainers (Button in den Einstellungen)
 und liefert je Gerät Status + Antwort des Push-Dienstes; die App zeigt sie bei Fehlern an.

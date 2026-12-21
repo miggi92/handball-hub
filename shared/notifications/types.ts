@@ -18,6 +18,14 @@ export interface PushMessage {
   body: string
   url: string // App-Route, die beim Antippen geöffnet wird
   tag: string // gleiche Tags ersetzen sich auf dem Gerät statt sich zu stapeln
+  /** Knöpfe in der Benachrichtigung (Android/Chrome; iOS zeigt sie nicht) – url: App-Route oder https-Adresse */
+  actions?: PushAction[]
+}
+
+export interface PushAction {
+  action: string
+  title: string
+  url: string
 }
 
 /** Mannschaft aus Sicht der Benachrichtigungen */
