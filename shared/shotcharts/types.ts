@@ -19,6 +19,8 @@ export interface Shot {
   side?: ShotSide
   /** Spielzeit in Sekunden (Live-Erfassung) */
   t?: number | null
+  /** Rückennummer der Torhüter:in, auf deren Tor geworfen wurde (Live-Erfassung) */
+  gk?: string | null
 }
 
 export type ShotSide = 'own' | 'opp'

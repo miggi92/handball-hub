@@ -1,5 +1,7 @@
 // Gemeinsame Bausteine der teilbaren PDFs (Gegneranalyse, Spielbericht) auf Basis von jsPDF.
 import { jsPDF } from 'jspdf'
+import { COURT_SVG, SHOT_COLORS } from '~/utils/shots'
+import { GOAL_CORNERS, SHOT_RESULTS, ShotGeometry, type KeeperLine, type Shot, type ShotResult } from '#shared'
 
 export type RGB = [number, number, number]
 export const C = {
@@ -108,6 +110,155 @@ export abstract class ReportPdf {
       })
       this.font(6.5, 'normal', C.muted)
       d.text(l, cx, bottom + 3.5, { align: 'center' })
+    })
+  }
+
+  /** Legende für Wurfgrafiken (Farbe = Ergebnis, Kreis/Kreuz im Tor) */
+  protected shotLegend(shots: Shot[]) {
+    const d = this.doc
+    let x = PAGE.m
+    this.font(8, 'normal', C.muted)
+    const open = shots.some((s) => s.result === 'unknown')
+    for (const [k, label] of Object.entries(SHOT_RESULTS) as [ShotResult, string][]) {
+      if (k === 'unknown' && !open) continue
+      d.setFillColor(...ReportPdf.rgb(SHOT_COLORS[k]))
+      d.circle(x + 1.3, this.y - 1, 1.3, 'F')
+      d.text(label, x + 3.6, this.y)
+      x += d.getTextWidth(label) + 9
+    }
+    // Helvetica kennt ○/× nicht -> Kreis und Kreuz selbst zeichnen
+    d.setDrawColor(...C.muted)
+    d.setLineWidth(0.3)
+    d.circle(x + 1.1, this.y - 1, 1, 'S')
+    d.text('Tor', x + 3, this.y)
+    x += d.getTextWidth('Tor') + 6
+    d.line(x, this.y - 2, x + 2, this.y)
+    d.line(x, this.y, x + 2, this.y - 2)
+    d.text('kein Tor', x + 3, this.y)
+    if (open) {
+      x += d.getTextWidth('kein Tor') + 6
+      d.setFillColor(...C.muted)
+      d.circle(x + 0.8, this.y - 1, 0.7, 'F')
+      d.text('offen', x + 2.5, this.y)
+    }
+    this.y += 5
+  }
+
+  /** Spielfeld + Tor wie in der App zeichnen; gibt die Höhe in mm zurück */
+  protected court(x0: number, y0: number, width: number, shots: Shot[]) {
+    const d = this.doc
+    const vb = COURT_SVG.viewBox
+    const k = width / vb.w
+    const X = (x: number) => x0 + (x - vb.x) * k
+    const Y = (y: number) => y0 + (y - vb.y) * k
+    const g = COURT_SVG.goal
+    d.setFillColor(...C.soft)
+    d.roundedRect(X(g.left - 3), Y(g.top - 2), (g.right - g.left + 6) * k, (g.bottom - g.top + 2) * k, 0.8, 0.8, 'F')
+    d.setFillColor(...C.white)
+    d.setDrawColor(...C.text)
+    d.setLineWidth(0.35)
+    d.rect(X(g.left), Y(g.top), (g.right - g.left) * k, (g.bottom - g.top) * k, 'FD')
+    d.setDrawColor(...C.muted)
+    d.setLineWidth(0.25)
+    d.lines([[0, -13 * k], [20 * k, 0], [0, 13 * k]], X(-10), Y(13), [1, 1], 'S')
+    const poly = (pts: { x: number; y: number }[]) => {
+      for (let i = 1; i < pts.length; i++) d.line(X(pts[i - 1]!.x), Y(pts[i - 1]!.y), X(pts[i]!.x), Y(pts[i]!.y))
+    }
+    poly(ShotGeometry.arc(6))
+    d.setLineDashPattern([0.8, 0.6], 0)
+    poly(ShotGeometry.arc(9))
+    d.setLineDashPattern([], 0)
+    d.line(X(-0.5), Y(7), X(0.5), Y(7))
+    for (const s of shots) {
+      const c = ReportPdf.rgb(SHOT_COLORS[s.result])
+      const from = s.sevenM ? ShotGeometry.SEVEN_M : s
+      d.setDrawColor(...c)
+      d.setFillColor(...c)
+      d.setLineWidth(0.25)
+      d.circle(X(from.x), Y(from.y), 0.5, 'F')
+      if (s.gx == null || s.gy == null) continue
+      const t = COURT_SVG.toGoal(s.gx, s.gy)
+      d.line(X(from.x), Y(from.y), X(t.x), Y(t.y))
+      d.setLineWidth(0.35)
+      const r = Math.max(0.6, 0.25 * k)
+      if (s.result === 'unknown') d.circle(X(t.x), Y(t.y), r * 0.7, 'F')
+      else if (s.result === 'goal') d.circle(X(t.x), Y(t.y), r, 'S')
+      else {
+        d.line(X(t.x) - r, Y(t.y) - r, X(t.x) + r, Y(t.y) + r)
+        d.line(X(t.x) - r, Y(t.y) + r, X(t.x) + r, Y(t.y) - r)
+      }
+    }
+    return vb.h * k
+  }
+
+  /** Tabelle der Torhüter:innen (Mannschaft, Nummer/Name, Würfe aufs Tor, Paraden, Quote, 7m, schwächste Ecke) */
+  protected keeperTable(rows: (KeeperLine & { name: string | null; team: string; color: RGB })[]) {
+    const d = this.doc
+    const cols: [string, number, 'left' | 'right'][] = [['Mannschaft', 0, 'left'], ['Torhüter:in', 44, 'left'], ['aufs Tor', 112, 'right'], ['Paraden', 128, 'right'], ['Quote', 142, 'right'], ['7m', 154, 'right'], ['schwach', 158, 'left']]
+    const head = () => {
+      this.font(7.5, 'bold', C.muted)
+      for (const [hd, x, a] of cols) d.text(hd, PAGE.m + x, this.y, { align: a })
+      this.y += 4.5
+    }
+    head()
+    const corner = (c: string | null) => (c ? c.replace('-', ' ') : '–')
+    for (const k of rows) {
+      if (this.ensure(5)) head()
+      this.font(8, 'normal', k.color)
+      d.text(this.fit(k.team, 42), PAGE.m, this.y)
+      this.font(8, 'normal', C.text)
+      d.text(this.fit(k.nr ? `#${k.nr} ${k.name ?? ''}` : 'ohne Angabe', 66), PAGE.m + 44, this.y)
+      d.text(String(k.faced), PAGE.m + 112, this.y, { align: 'right' })
+      d.text(String(k.saves), PAGE.m + 128, this.y, { align: 'right' })
+      this.font(8, 'bold', C.text)
+      d.text(k.quote != null ? `${k.quote} %` : '–', PAGE.m + 142, this.y, { align: 'right' })
+      this.font(8, 'normal', C.text)
+      d.text(k.sevenM.faced ? `${k.sevenM.saves}/${k.sevenM.faced}` : '–', PAGE.m + 154, this.y, { align: 'right' })
+      d.text(this.fit(corner(k.weakCorner), CONTENT_W - 158), PAGE.m + 158, this.y)
+      this.y += 4.6
+    }
+    this.y += 3
+  }
+
+  /** Ecken-Raster (3×3) nebeneinander, je eines pro Tor */
+  protected keeperGrids(grids: { label: string; color: RGB; line: KeeperLine }[]) {
+    const d = this.doc
+    const w = 60
+    this.ensure(w * (2 / 3) + 16)
+    grids.forEach((g, i) => {
+      const x = PAGE.m + i * (w + 16)
+      this.font(8.5, 'bold', g.color)
+      d.text(this.fit(g.label, w), x, this.y)
+      this.cornerGrid(x, this.y + 2, w, g.line)
+    })
+    this.y += w * (2 / 3) + 6
+    this.font(7.5, 'normal', C.muted)
+    d.text('Paradenquote je Ecke aus Sicht der Werfer:in (gehalten/aufs Tor); grün = viel gehalten, rot = viel drin, blass = unter 3 Würfe.', PAGE.m, this.y)
+    this.y += 7
+  }
+
+  private cornerGrid(x0: number, y0: number, w: number, k: KeeperLine) {
+    const d = this.doc
+    const cw = w / 3
+    const ch = (w * (2 / 3)) / 3
+    d.setDrawColor(...C.muted)
+    d.setLineWidth(1)
+    d.lines([[0, -3 * ch], [w, 0], [0, 3 * ch]], x0, y0 + 3 * ch, [1, 1], 'S')
+    GOAL_CORNERS.forEach((c, i) => {
+      const x = x0 + (i % 3) * cw
+      const y = y0 + Math.floor(i / 3) * ch
+      const t = k.corners[c]
+      const q = t?.quote ?? null
+      const full: RGB = q == null ? C.soft : (C.bad.map((v, j) => Math.round(v + (C.good[j]! - v) * (q / 100))) as RGB)
+      // unter 3 Würfen blasser
+      const fill = t && t.faced < 3 ? (full.map((v) => Math.round(v + (255 - v) * 0.45)) as RGB) : full
+      d.setFillColor(...fill)
+      d.rect(x + 0.4, y + 0.4, cw - 0.8, ch - 0.8, 'F')
+      if (!t) return
+      this.font(8, 'bold', C.white)
+      d.text(`${q} %`, x + cw / 2, y + ch / 2, { align: 'center' })
+      this.font(6.5, 'normal', C.white)
+      d.text(`${t.saves}/${t.faced}`, x + cw / 2, y + ch / 2 + 3, { align: 'center' })
     })
   }
 

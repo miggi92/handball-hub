@@ -84,7 +84,9 @@ export function useShotCharts(teamId: MaybeRefOrGetter<string>, opponent: MaybeR
   const urls = computed(() => data.value.urls)
   /** Alle Würfe des Gegners aus allen Wurfbildern (eigene Würfe aus der Live-Erfassung zählen hier nicht) */
   const allShots = computed(() => data.value.charts.flatMap((c) => ShotStats.side(c.shots, 'opp')))
-  return { charts, urls, allShots, status, canRecognize, add, update, remove, recognize, refresh, reportImages }
+  /** eigene Würfe (Live-Erfassung) – zeigen, wie die gegnerischen Torhüter:innen halten */
+  const ownShots = computed(() => data.value.charts.flatMap((c) => ShotStats.side(c.shots, 'own')))
+  return { charts, urls, allShots, ownShots, status, canRecognize, add, update, remove, recognize, refresh, reportImages }
 }
 
 async function toDataUrl(url: string) {

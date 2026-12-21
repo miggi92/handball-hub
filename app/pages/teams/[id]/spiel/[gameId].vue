@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // Spielanalyse: Ergebnis, automatische Bewertung, Verlauf, Phasen, Positionen, Spieler beider Teams, Notizen
-import { GameAnalyzer, GameInsights, GameReport, H4A, PositionStats, type Side } from '#shared'
+import { GameAnalyzer, GameInsights, GameReport, H4A, LiveReport, PositionStats, ShotStats, type LiveReportModel, type Shot, type Side } from '#shared'
 import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
 const id = String(route.params.id)
 const gameId = String(route.params.gameId)
-const { name, league, record } = useTeam(id)
+const { name, league, record, stats } = useTeam(id)
 
 const game = computed(() => league.data.value?.games.find((g) => g.id === gameId) ?? null)
 // Perspektive: eigene Mannschaft, sonst (Gegner gegen Gegner) die Heimmannschaft
@@ -40,8 +40,38 @@ function edit(n: string) {
 }
 const compare = computed(() => (analysis.value ? GameReport.compare(analysis.value, side.value) : []))
 
-// PDF mit den Inhalten dieser Seite; jsPDF lädt erst beim Teilen nach
 const repo = useTrainerRepo()
+
+// Live-Erfassung dieses Spiels (falls vorhanden): Würfe beider Seiten + Torhüter:innen
+const opponentName = computed(() => (game.value ? game.value[other.value] : ''))
+const { data: liveShots } = useAsyncData(
+  `live-shots-${id}-${gameId}`,
+  async (): Promise<Shot[]> => {
+    if (!involved.value || !opponentName.value) return []
+    const charts = await repo.listShotCharts(id, opponentName.value)
+    return charts.find((c) => c.gameId === gameId && !c.path)?.shots ?? []
+  },
+  { watch: [involved, opponentName], default: () => [] },
+)
+const liveRosters = computed(() => ({
+  own: ShotStats.roster(stats.data.value?.teams[name.value]?.players ?? []),
+  opp: ShotStats.roster(stats.data.value?.teams[opponentName.value]?.players ?? []),
+}))
+const liveReport = computed<LiveReportModel | null>(() => {
+  const g = game.value
+  if (!g || !involved.value || !liveShots.value.length) return null
+  return LiveReport.build({
+    shots: liveShots.value,
+    own: name.value,
+    opp: opponentName.value,
+    ownRoster: liveRosters.value.own,
+    oppRoster: liveRosters.value.opp,
+    ownGoals: g[`${side.value}Goals`],
+    oppGoals: g[`${other.value}Goals`],
+  })
+})
+
+// PDF mit den Inhalten dieser Seite; jsPDF lädt erst beim Teilen nach
 const toast = useToast()
 const sharing = ref(false)
 async function sharePdf() {
@@ -61,7 +91,7 @@ async function sharePdf() {
       today: new Date().toLocaleDateString('sv-SE'),
     })
     const { GameReportPdf } = await import('~/services/GameReportPdf')
-    const result = await new FileShare(new GameReportPdf(model).blob(), GameReport.fileName(model)).share(
+    const result = await new FileShare(new GameReportPdf(model, liveReport.value).blob(), GameReport.fileName(model)).share(
       `${g.home} – ${g.guest}`,
       `Spielbericht ${g.home} – ${g.guest}${model.score ? ` ${model.score}` : ''}`,
     )
@@ -142,6 +172,10 @@ async function sharePdf() {
         </p>
       </SectionCard>
     </template>
+
+    <SectionCard v-if="liveReport" title="Live-Erfassung" description="Ausgewertet aus den live getippten Würfen">
+      <LiveReportSection :model="liveReport" :rosters="liveRosters" />
+    </SectionCard>
 
     <SectionCard v-if="involved && access.notes" :title="access.role === 'owner' ? 'Deine Notizen' : 'Notizen des Trainerteams'">
       <GameNotes :team-id="id" :game-id="gameId" />

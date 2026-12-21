@@ -1,12 +1,16 @@
 // Zeichnet ein gespieltes Spiel (GameReportModel) als A4-PDF – Inhalte wie auf der Spielseite.
 import { C, CONTENT_W, PAGE, ReportPdf, type RGB } from './ReportPdf'
-import { GameReport, type GameReportModel, type GameReportTeam } from '#shared'
+import { GameReport, SHOT_ZONES, type GameReportModel, type GameReportTeam, type LiveReportModel, type LiveSideReport } from '#shared'
 
 /** Farbe heller mischen (für Flächen hinter Linien) */
 const tint = (c: RGB, k = 0.75): RGB => c.map((v) => Math.round(v + (255 - v) * k)) as RGB
 
 export class GameReportPdf extends ReportPdf {
-  constructor(private readonly m: GameReportModel) {
+  constructor(
+    private readonly m: GameReportModel,
+    /** Auswertung der Live-Erfassung (falls zu diesem Spiel Würfe getippt wurden) */
+    private readonly live: LiveReportModel | null = null,
+  ) {
     super()
   }
 
@@ -18,6 +22,7 @@ export class GameReportPdf extends ReportPdf {
     this.comparison()
     this.phases()
     for (const t of this.m.teams) this.team(t)
+    this.liveCapture()
     this.notes()
   }
 
@@ -218,6 +223,77 @@ export class GameReportPdf extends ReportPdf {
       this.y += lines.length * 3.8 + 0.8
     }
     this.y += 5
+  }
+
+  // ---------- Live-Erfassung ----------
+
+  private liveCapture() {
+    const l = this.live
+    if (!l?.hasShots) return
+    this.newPage()
+    this.title('Live-Erfassung', 'aus den während des Spiels getippten Würfen', 0)
+    for (const r of [l.own, l.opp]) this.liveSide(r)
+    this.liveTimeline(l)
+    this.keepers(l)
+  }
+
+  /** Feld mit allen Würfen einer Mannschaft + Tabelle je Rückennummer */
+  private liveSide(r: LiveSideReport) {
+    const shots = r.shots
+    if (!shots.length) return
+    const d = this.doc
+    const courtW = 70
+    this.ensure(courtW + 14) // Feld ist etwa quadratisch
+    this.font(10, 'bold', r.side === 'own' ? C.own : C.opp)
+    d.text(r.name, PAGE.m, this.y)
+    this.font(8, 'normal', C.muted)
+    const t = r.tally
+    const cov = r.coverage != null ? ` · erfasst ${t.goals} von ${r.actualGoals} Toren` : ''
+    d.text(`${t.shots} Würfe · ${t.goals} Tore${t.quote != null ? ` (${t.quote} %)` : ''}${cov}`, PAGE.w - PAGE.m, this.y, { align: 'right' })
+    this.y += 4
+    this.shotLegend(shots)
+    const top = this.y
+    const h = this.court(PAGE.m, top, courtW, shots)
+    const x0 = PAGE.m + courtW + 6
+    const cols: [string, number, 'left' | 'right'][] = [['Nr', 0, 'left'], ['Name', 7, 'left'], ['Würfe', 60, 'right'], ['Tore', 70, 'right'], ['Quote', 83, 'right'], ['meist von', 87, 'left']]
+    let y = top + 3
+    this.font(7.5, 'bold', C.muted)
+    for (const [hd, x, a] of cols) d.text(hd, x0 + x, y, { align: a })
+    y += 4.5
+    for (const p of r.players.slice(0, Math.floor((h - 6) / 4.2))) {
+      this.font(8, 'normal', C.text)
+      d.text(p.nr, x0, y)
+      d.text(this.fit(p.name ?? '–', 51), x0 + 7, y)
+      d.text(String(p.shots), x0 + 60, y, { align: 'right' })
+      this.font(8, 'bold', C.text)
+      d.text(String(p.goals), x0 + 70, y, { align: 'right' })
+      this.font(8, 'normal', C.text)
+      d.text(p.quote != null ? `${p.quote} %` : '–', x0 + 83, y, { align: 'right' })
+      d.text(this.fit(p.mainZone ? SHOT_ZONES[p.mainZone] : '–', PAGE.w - PAGE.m - x0 - 87), x0 + 87, y)
+      y += 4.2
+    }
+    this.y = Math.max(top + h, y) + 6
+  }
+
+  private liveTimeline(l: LiveReportModel) {
+    const t = l.own.timeline.length ? l.own.timeline : l.opp.timeline
+    if (!t.length) return
+    const h = 30
+    this.title('Erfasste Tore im Spielverlauf', 'je 10 Minuten', h + 14)
+    this.legend(l.own.name, l.opp.name)
+    const goals = (r: LiveSideReport) => (r.timeline.length ? r.timeline.map((s) => s.goals) : t.map(() => 0))
+    this.groupedBars('', t.map((s) => s.label), { own: goals(l.own), opp: goals(l.opp) }, PAGE.m, CONTENT_W, h)
+    this.y += h + 15
+  }
+
+  /** Torhüter:innen beider Mannschaften: Tabelle + Ecken-Raster je Mannschaft */
+  private keepers(l: LiveReportModel) {
+    const sides = [l.own, l.opp].filter((r) => r.keeperTotal.faced > 0)
+    if (!sides.length) return
+    const rows = sides.flatMap((r) => r.keepers.map((k) => ({ ...k, team: r.name, color: r.side === 'own' ? C.own : C.opp })))
+    this.title('Torhüter:innen', 'Paraden = gehaltene Würfe aufs Tor', 12 + rows.length * 4.6 + 56) // Tabelle + Ecken-Raster zusammenhalten
+    this.keeperTable(rows)
+    this.keeperGrids(sides.map((r) => ({ label: `Tor ${r.name}`, color: r.side === 'own' ? C.own : C.opp, line: r.keeperTotal })))
   }
 
   private notes() {

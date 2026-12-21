@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Gegneranalyse: nächstes Duell (wann/wo), direkter Vergleich, Saison-Auswertung inkl. Spielerliste
-import { OpponentReport, ShotStats, isPlayed } from '#shared'
+import { GoalkeeperStats, OpponentReport, ShotStats, isPlayed } from '#shared'
 import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
@@ -21,6 +21,11 @@ const { metaFor } = usePlayers(() => [opponent.value])
 const shotCharts = useShotCharts(id, opponent)
 const toast = useToast()
 
+// Gegnerische Torhüter:innen aus unseren live erfassten Würfen
+const oppRoster = computed(() => ShotStats.roster(season.value?.players ?? []))
+const oppKeeperTotal = computed(() => GoalkeeperStats.all(shotCharts.ownShots.value))
+const oppKeepers = computed(() => GoalkeeperStats.byKeeper(shotCharts.ownShots.value).map((k) => ({ ...k, name: k.nr ? (oppRoster.value.get(k.nr) ?? null) : null })))
+
 // PDF wird erst beim Teilen gebaut; jsPDF lädt nur dann nach
 const sharing = ref(false)
 async function sharePdf() {
@@ -39,7 +44,7 @@ async function sharePdf() {
       today: new Date().toLocaleDateString('sv-SE'),
     })
     const [{ OpponentReportPdf }, images] = await Promise.all([import('~/services/OpponentReportPdf'), shotCharts.reportImages(league.data.value.games)])
-    const pdf = new OpponentReportPdf(model, { images, shots: shotCharts.allShots.value, roster: ShotStats.roster(season.value.players) })
+    const pdf = new OpponentReportPdf(model, { images, shots: shotCharts.allShots.value, ownShots: shotCharts.ownShots.value, roster: ShotStats.roster(season.value.players) })
     const result = await new FileShare(pdf.blob(), OpponentReport.fileName(model)).share(
       `Gegneranalyse ${opponent.value}`,
       `Gegneranalyse ${opponent.value} – ${league.data.value.name}`,
@@ -101,6 +106,10 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
     <OpponentComparison v-if="season && ownSeason" :own="ownSeason" :opp="season" :own-label="name" :opp-label="opponent" />
 
     <ShotChartSection :team-id="id" :opponent="opponent" :games="league.data.value?.games ?? []" :players="season?.players ?? []" />
+
+    <SectionCard v-if="oppKeeperTotal.faced" title="Torhüter:innen des Gegners" :description="`Aus euren live erfassten Würfen · ${oppKeeperTotal.faced} aufs Tor`">
+      <KeeperTable :keepers="oppKeepers" :total="oppKeeperTotal" />
+    </SectionCard>
 
     <h2 v-if="season" class="px-1 pt-2 text-sm font-semibold text-(--ui-text-muted)">Saison von {{ opponent }}</h2>
     <SeasonOverview v-if="season" :season="season" :team="opponent" />
