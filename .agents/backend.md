@@ -31,13 +31,13 @@
 
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
-Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts`, `shot_entries`, `team_sharing`, `team_sharing_private_helpers` und `ai_summaries` sind dort eingespielt; Security-Advisor: nur der erwartete
+Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts`, `shot_entries`, `team_sharing`, `team_sharing_private_helpers`, `ai_summaries` und `teams_select_owner` sind dort eingespielt; Security-Advisor: nur der erwartete
 Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key) und „security definer
 aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen Link-Token).
 
 | Tabelle | Inhalt | RLS |
 | --- | --- | --- |
-| `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | lesen: alle Mitglieder; ändern/löschen: Eigentümer |
+| `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | lesen: Eigentümer (direkt über `owner_id`, nötig für insert … returning) und alle Mitglieder; ändern/löschen: Eigentümer |
 | `team_members` | Mitglieder geteilter Mannschaften: `(team_id, user_id)`, `role` (`coach`/`player`), `name`, `email` | lesen: Mitglieder; Rolle ändern/entfernen: Eigentümer; austreten: selbst. Anlegen nur über `accept_invite` |
 | `team_invites` | Einladungslinks: `token`, `role`, `expires_at` (14 Tage, mehrfach nutzbar) | nur Eigentümer |
 | `players` | Spielerinfos pro `(owner_id, club, name_key)`: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen | Eigentümer + Co-Trainer:innen seiner Mannschaften (`private.coaches_for`) |
