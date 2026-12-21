@@ -4,11 +4,11 @@ Pro Gegner (und eigener Mannschaft) beliebig viele Wurfbilder. Ein Wurfbild hat 
 und/oder **digitale Würfe**. Optional einem Spiel zugeordnet (sonst Datum).
 
 ## Datenmodell (`shared/shotcharts/types.ts`)
-`Shot = { id, nr, x, y, gx, gy, result, sevenM, side?, t? }`
+`Shot = { id, nr, x, y, gx, gy, result, sevenM, side?, t?, gk? }`
 - Wurfposition in Metern: `x` −10 … +10 (0 = Tormitte, links = Linksaußen aus Sicht des Angreifers), `y` = Abstand zur Torlinie (0 … 13).
 - Ziel im Tor (Vorderansicht): `gx` 0 = linker Pfosten … 1 = rechter, `gy` 0 = Boden … 1 = Latte; außerhalb 0…1 = vorbei (−0,5 … 1,5); `null` = unbekannt.
 - `result`: `goal | saved | miss | blocked`; 7m-Würfe haben `sevenM` und Position (0, 7).
-- `side`: `opp` (Standard, auch alte Daten) oder `own` (Live-Erfassung); `t`: Spielzeit in Sekunden – siehe [live.md](live.md).
+- `side`: `opp` (Standard, auch alte Daten) oder `own` (Live-Erfassung); `t`: Spielzeit in Sekunden; `gk`: Rückennummer der Torhüter:in, auf deren Tor geworfen wurde – siehe [live.md](live.md).
 - Gespeichert als JSON-Spalte `shot_charts.shots` (Supabase) bzw. im localStorage (Demo).
 
 ## Klassen (shared, getestet in `tests/shotcharts.test.ts`)
@@ -20,6 +20,10 @@ und/oder **digitale Würfe**. Optional einem Spiel zugeordnet (sonst Datum).
   gehalten, sonst vorbei. Bei `none` bekommen Würfe das Ergebnis `unknown` („Offen“) – außer das Ziel liegt klar
   neben dem Tor (dann vorbei). Offene Würfe zählen nicht in die Quote (`ShotTally.open`), im Editor per Antippen setzen.
 - `ShotChartCatalog`: Sortierung/Beschriftung, Spielauswahl.
+- `GoalkeeperStats` (`tests/goalkeeper.test.ts`): Paraden je Torhüter:in (`byKeeper`, ohne Angabe = `''` zuletzt), je Wurfzone und
+  je Torecke; gezählt nur Würfe aufs Tor (Tor/gehalten). Schwache/starke Ecke und schwache Zone erst ab `MIN = 3` Würfen,
+  bei Gleichstand keine. 7m getrennt.
+- `ShotTimeline`: Würfe/Tore je 10 Minuten (Würfe nach 60:00 zählen zum letzten Abschnitt, ohne `t` nicht).
 
 ## Foto-Erkennung
 - `POST /api/shot-charts/recognize` (Login nötig) → `server/services/ShotChartRecognizer.ts`: Claude (Bildverständnis,

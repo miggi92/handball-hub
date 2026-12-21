@@ -7,6 +7,9 @@ Würfe beider Mannschaften während des Spiels antippen (Vorbild: steazzi), dane
 - Je Wurf: Seite (Wir/Gegner) → Rückennummer (Kader aus der Saison-Statistik, eigene Nummer ergänzbar) →
   Wurfposition im Feld (oder Schalter 7m) → Ziel im Tor oder „Ohne Ziel" → großer Ergebnis-Button (Tor/Gehalten/Vorbei/Geblockt).
 - Jeder Wurf bekommt `side` (`own`/`opp`) und `t` (Spielzeit in Sekunden).
+- Zeile „Im Tor": wirft der Gegner, steht unsere Torhüter:in im Tor, werfen wir, die des Gegners. Vorschläge = als TW
+  hinterlegte Spieler:innen (`usePlayers`) + bereits eingesetzte Nummern, sonst Nummer eintippen. Die Wahl landet als
+  `gk` im Wurf und bleibt je Spiel in localStorage `trainerbank-live-keeper-<gameId>` (Wechsel = andere Nummer antippen).
 - Kopf zeigt den Spielstand aus den erfassten Würfen (nicht h4a) und die Spieluhr.
 - Liste der letzten Würfe mit Löschen, „Letzten Wurf löschen", Auswertung je Seite (`ShotSummary`).
 
@@ -22,6 +25,16 @@ Würfe beider Mannschaften während des Spiels antippen (Vorbild: steazzi), dane
 ## Wurfbilder / Gegneranalyse
 Wurfbild-Ansichten beim Gegner (Galerie, Auswertung, Editor, Gegner-PDF) zeigen nur `side = 'opp'` (`ShotStats.side`).
 Der Editor speichert die eigenen Würfe unverändert mit zurück.
+
+## Auswertung nach dem Spiel (`shared/report/LiveReport.ts`)
+- Spielseite: Abschnitt „Live-Erfassung" (`components/live/LiveReportSection.vue`), sobald zum Spiel ein Live-Wurfbild existiert.
+  Je Mannschaft: erfasst X von Y Toren (Abgleich mit dem Ergebnis), `ShotSummary`, Würfe/Tore je 10 Minuten,
+  Torhüter:innen (`components/keeper/KeeperTable.vue` + 3×3-Raster `KeeperGrid.vue`, Sicht der Werfer:in).
+- Eigene Torhüter:innen werden an den Gegnerwürfen gemessen, die des Gegners an unseren.
+- Spiel-PDF (`GameReportPdf`, zweiter Parameter): Seite „Live-Erfassung" mit Feld + Tabelle je Mannschaft,
+  Tore im Verlauf und Torhüter-Tabelle mit Ecken-Raster. Feld, Legende und Torhüter-Bausteine liegen in `ReportPdf`.
+- Gegneranalyse: „Torhüter:innen des Gegners" aus allen eigenen Würfen gegen diesen Gegner (`useShotCharts().ownShots`),
+  ebenso im Gegner-PDF.
 
 ## Liveticker (h4a)
 - Im Liga-JSON (`if_g_json.php?cmd=ps`) haben Spiele `live` und `gToken`; der Token steht nur während des Spiels drin

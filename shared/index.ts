@@ -28,3 +28,6 @@ export { TeamAccess, TEAM_ROLES, type TeamRole, type MemberRole } from './sharin
 export { LiveClock, type ClockState } from './live/LiveClock'
 export { TickerParser, type LiveTicker, type TickerEvent, type TickerKind } from './live/TickerParser'
 export { Outbox, type OutboxEntry, type OutboxOp } from './offline/Outbox'
+export { GoalkeeperStats, GOAL_CORNERS, type GoalCorner, type KeeperLine, type SaveTally } from './shotcharts/GoalkeeperStats'
+export { ShotTimeline, type TimelineSegment } from './shotcharts/ShotTimeline'
+export { LiveReport, type LiveReportInput, type LiveReportModel, type LiveSideReport } from './report/LiveReport'

@@ -2,7 +2,7 @@
 // Nur Darstellung – Inhalte kommen fertig aus shared/report/OpponentReport.ts.
 import { COURT_SVG, SHOT_COLORS } from '~/utils/shots'
 import { C, CONTENT_W, PAGE, ReportPdf, type RGB } from './ReportPdf'
-import { ImageFit, OpponentReport, SHOT_RESULTS, SHOT_ZONES, ShotGeometry, ShotStats, TeamComparison, type Shot, type ShotResult, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
+import { GoalkeeperStats, ImageFit, OpponentReport, SHOT_RESULTS, SHOT_ZONES, ShotGeometry, ShotStats, TeamComparison, type Shot, type ShotResult, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
 
 /** Foto eines Wurfbild-Bogens für den Anhang */
 export interface ReportImage {
@@ -18,12 +18,15 @@ export class OpponentReportPdf extends ReportPdf {
   private readonly images: ReportImage[]
   private readonly shots: Shot[]
   private readonly roster: Map<string, string>
+  private readonly ownShots: Shot[]
 
   constructor(
     private readonly m: OpponentReportModel,
-    extras: { images?: ReportImage[]; shots?: Shot[]; roster?: Map<string, string> } = {},
+    /** shots = Würfe des Gegners, ownShots = eigene Würfe (für die gegnerischen Torhüter:innen) */
+    extras: { images?: ReportImage[]; shots?: Shot[]; ownShots?: Shot[]; roster?: Map<string, string> } = {},
   ) {
     super()
+    this.ownShots = extras.ownShots ?? []
     this.images = extras.images ?? []
     this.shots = extras.shots ?? []
     this.roster = extras.roster ?? new Map()
@@ -40,7 +43,18 @@ export class OpponentReportPdf extends ReportPdf {
     this.players()
     this.positions()
     this.shotAnalysis()
+    this.keepers()
     this.shotCharts()
+  }
+
+  /** Gegnerische Torhüter:innen, gemessen an unseren erfassten Würfen */
+  private keepers() {
+    const total = GoalkeeperStats.all(this.ownShots)
+    if (!total.faced) return
+    const rows = GoalkeeperStats.byKeeper(this.ownShots).map((k) => ({ ...k, name: k.nr ? (this.roster.get(k.nr) ?? null) : null, team: this.m.opponent, color: C.opp }))
+    this.title(`Torhüter:innen ${this.m.opponent}`, `aus euren erfassten Würfen · ${total.faced} aufs Tor`, 12 + rows.length * 4.6 + 56) // Tabelle + Ecken-Raster zusammenhalten
+    this.keeperTable(rows)
+    this.keeperGrids([{ label: `Tor ${this.m.opponent}`, color: C.opp, line: total }])
   }
 
   // ---------- Abschnitte ----------
@@ -273,7 +287,7 @@ export class OpponentReportPdf extends ReportPdf {
     const d = this.doc
     const team = ShotStats.tally(this.shots)
     this.title('Würfe ausgewertet', `${team.shots} Würfe · ${team.goals} Tore${team.quote != null ? ` (${team.quote} %)` : ''}${team.open ? ` · ${team.open} offen` : ''} · aus euren Wurfbildern`, 0)
-    this.shotLegend()
+    this.shotLegend(this.shots)
     // links das Gesamtbild, rechts die Tabelle
     const courtW = 78
     const top = this.y
@@ -322,83 +336,6 @@ export class OpponentReportPdf extends ReportPdf {
       this.court(x, this.y + 4.5, w, this.shots.filter((s) => s.nr === r.nr))
       if (col === per - 1 || i === rows.length - 1) this.y += h + 2
     })
-  }
-
-  private shotLegend() {
-    const d = this.doc
-    let x = PAGE.m
-    this.font(8, 'normal', C.muted)
-    const open = this.shots.some((s) => s.result === 'unknown')
-    for (const [k, label] of Object.entries(SHOT_RESULTS) as [ShotResult, string][]) {
-      if (k === 'unknown' && !open) continue
-      d.setFillColor(...ReportPdf.rgb(SHOT_COLORS[k]))
-      d.circle(x + 1.3, this.y - 1, 1.3, 'F')
-      d.text(label, x + 3.6, this.y)
-      x += d.getTextWidth(label) + 9
-    }
-    // Helvetica kennt ○/× nicht -> Kreis und Kreuz selbst zeichnen
-    d.setDrawColor(...C.muted)
-    d.setLineWidth(0.3)
-    d.circle(x + 1.1, this.y - 1, 1, 'S')
-    d.text('Tor', x + 3, this.y)
-    x += d.getTextWidth('Tor') + 6
-    d.line(x, this.y - 2, x + 2, this.y)
-    d.line(x, this.y, x + 2, this.y - 2)
-    d.text('kein Tor', x + 3, this.y)
-    if (open) {
-      x += d.getTextWidth('kein Tor') + 6
-      d.setFillColor(...C.muted)
-      d.circle(x + 0.8, this.y - 1, 0.7, 'F')
-      d.text('offen', x + 2.5, this.y)
-    }
-    this.y += 5
-  }
-
-  /** Spielfeld + Tor wie in der App zeichnen; gibt die Höhe in mm zurück */
-  private court(x0: number, y0: number, width: number, shots: Shot[]) {
-    const d = this.doc
-    const vb = COURT_SVG.viewBox
-    const k = width / vb.w
-    const X = (x: number) => x0 + (x - vb.x) * k
-    const Y = (y: number) => y0 + (y - vb.y) * k
-    const g = COURT_SVG.goal
-    d.setFillColor(...C.soft)
-    d.roundedRect(X(g.left - 3), Y(g.top - 2), (g.right - g.left + 6) * k, (g.bottom - g.top + 2) * k, 0.8, 0.8, 'F')
-    d.setFillColor(...C.white)
-    d.setDrawColor(...C.text)
-    d.setLineWidth(0.35)
-    d.rect(X(g.left), Y(g.top), (g.right - g.left) * k, (g.bottom - g.top) * k, 'FD')
-    d.setDrawColor(...C.muted)
-    d.setLineWidth(0.25)
-    d.lines([[0, -13 * k], [20 * k, 0], [0, 13 * k]], X(-10), Y(13), [1, 1], 'S')
-    const poly = (pts: { x: number; y: number }[]) => {
-      for (let i = 1; i < pts.length; i++) d.line(X(pts[i - 1]!.x), Y(pts[i - 1]!.y), X(pts[i]!.x), Y(pts[i]!.y))
-    }
-    poly(ShotGeometry.arc(6))
-    d.setLineDashPattern([0.8, 0.6], 0)
-    poly(ShotGeometry.arc(9))
-    d.setLineDashPattern([], 0)
-    d.line(X(-0.5), Y(7), X(0.5), Y(7))
-    for (const s of shots) {
-      const c = ReportPdf.rgb(SHOT_COLORS[s.result])
-      const from = s.sevenM ? ShotGeometry.SEVEN_M : s
-      d.setDrawColor(...c)
-      d.setFillColor(...c)
-      d.setLineWidth(0.25)
-      d.circle(X(from.x), Y(from.y), 0.5, 'F')
-      if (s.gx == null || s.gy == null) continue
-      const t = COURT_SVG.toGoal(s.gx, s.gy)
-      d.line(X(from.x), Y(from.y), X(t.x), Y(t.y))
-      d.setLineWidth(0.35)
-      const r = Math.max(0.6, 0.25 * k)
-      if (s.result === 'unknown') d.circle(X(t.x), Y(t.y), r * 0.7, 'F')
-      else if (s.result === 'goal') d.circle(X(t.x), Y(t.y), r, 'S')
-      else {
-        d.line(X(t.x) - r, Y(t.y) - r, X(t.x) + r, Y(t.y) + r)
-        d.line(X(t.x) - r, Y(t.y) + r, X(t.x) + r, Y(t.y) - r)
-      }
-    }
-    return vb.h * k
   }
 
   /** Je Wurfbild eine Seite, Foto so groß wie möglich */
