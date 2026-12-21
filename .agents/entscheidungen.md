@@ -74,3 +74,10 @@ Neue Entscheidungen unten anhängen (Datum, Entscheidung, Grund, verworfene Alte
   jederzeit löschbar. Kein eigener Mail-Versand nötig.
 - Spielerinfos bleiben am Account des Trainers (nicht an der Mannschaft): sie gelten vereinsübergreifend auch für
   Gegner in mehreren Ligen. Co-Trainer:innen pflegen sie über `coaches_for` mit.
+
+## Abhängigkeiten: `overrides` für Sicherheitslücken (21.12.2026)
+Dependabot meldete Lücken in `tar` (< 8.0.2) und `minimatch` (< 11.0.8). Beide kommen nur über Build-Werkzeuge
+(`nitropack` → `@vercel/nft` → `@mapbox/node-pre-gyp`, `archiver` → `readdir-glob`), nicht in die laufende App.
+Behoben per `overrides` in `package.json` (`tar ^8.1.12`, `minimatch ^11.0.20`), bis die Werkzeuge selbst aktualisieren.
+Geprüft: `npm audit` 0, Build (Node + Vercel-Preset), Tests. Sobald `nuxt`/`nitropack` neuere Versionen mitbringen,
+die Einträge wieder entfernen (`npm ls tar minimatch` zeigt, ob sie noch nötig sind).
