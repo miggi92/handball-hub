@@ -1,7 +1,7 @@
 import type { Game, ParsedReport, Side } from '../h4a/types'
 import { otherSide } from '../h4a/util'
 import { GameAnalyzer } from './GameAnalyzer'
-import type { SeasonPlayer, TeamGameRow, TeamSeason } from './types'
+import type { Record3, SeasonExtras, SeasonPlayer, TeamGameRow, TeamSeason } from './types'
 
 /** Saison-Auswertung einer Mannschaft über alle gespielten Spiele einer Liga. */
 export class TeamSeasonAnalyzer {
@@ -61,7 +61,84 @@ export class TeamSeasonAnalyzer {
       if (r.analysis) this.addAnalysis(s, r, players)
     }
     s.players = [...players.values()].sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name, 'de'))
+    TeamSeasonAnalyzer.addRecent(s.players, rows)
+    s.more = TeamSeasonAnalyzer.extras(rows)
     return s
+  }
+
+  /** Tore je Spieler:in in den letzten 5 Spielen mit Bericht */
+  private static addRecent(players: SeasonPlayer[], rows: TeamGameRow[]) {
+    const last = rows.filter((r) => r.analysis).slice(-5)
+    for (const p of players) {
+      p.recent = last.map((r) => r.analysis![r.side].players.find((x) => x.key === p.key)?.goals ?? null)
+    }
+  }
+
+  private static count(rec: Record3, r: TeamGameRow) {
+    if (r.result === 'S') rec.won++
+    else if (r.result === 'U') rec.draw++
+    else rec.lost++
+  }
+
+  /** Knappe Spiele, Halbzeitstand, erstes Tor, Heim/Auswärts, Flauten, Läufe, Strafen je Phase */
+  static extras(rows: TeamGameRow[]): SeasonExtras {
+    const rec = (): Record3 => ({ won: 0, draw: 0, lost: 0 })
+    const zero6 = () => [0, 0, 0, 0, 0, 0]
+    const x: SeasonExtras = {
+      close: rec(),
+      clear: rec(),
+      atHalftime: { leading: rec(), level: rec(), trailing: rec() },
+      scoredFirst: rec(),
+      concededFirst: rec(),
+      home: { played: 0, goalsFor: 0, goalsAgainst: 0 },
+      away: { played: 0, goalsFor: 0, goalsAgainst: 0 },
+      droughtAvg: null,
+      droughtMax: null,
+      runsFor: 0,
+      runsAgainst: 0,
+      penaltySegments: zero6(),
+      penaltySegmentsAgainst: zero6(),
+      scorersAvg: null,
+      withEvents: 0,
+    }
+    let droughtSum = 0
+    let scorers = 0
+    let withReport = 0
+    for (const r of rows) {
+      const diff = r.goalsFor - r.goalsAgainst
+      if (Math.abs(diff) <= 2) TeamSeasonAnalyzer.count(x.close, r)
+      if (Math.abs(diff) >= 6) TeamSeasonAnalyzer.count(x.clear, r)
+      const { homeHalftime: hh, guestHalftime: gh } = r.game
+      if (hh != null && gh != null) {
+        const ht = r.side === 'home' ? hh - gh : gh - hh
+        TeamSeasonAnalyzer.count(ht > 0 ? x.atHalftime.leading : ht < 0 ? x.atHalftime.trailing : x.atHalftime.level, r)
+      }
+      const venue = r.side === 'home' ? x.home : x.away
+      venue.played++
+      venue.goalsFor += r.goalsFor
+      venue.goalsAgainst += r.goalsAgainst
+      const a = r.analysis
+      if (!a) continue
+      const own = a[r.side]
+      const opp = a[otherSide(r.side)]
+      withReport++
+      scorers += own.players.filter((p) => p.goals > 0).length
+      own.penaltySegments?.forEach((v, i) => (x.penaltySegments[i]! += v))
+      opp.penaltySegments?.forEach((v, i) => (x.penaltySegmentsAgainst[i]! += v))
+      if (!a.hasEvents) continue
+      x.withEvents++
+      if (a.firstGoal) TeamSeasonAnalyzer.count(a.firstGoal === r.side ? x.scoredFirst : x.concededFirst, r)
+      if ((own.bestRun?.goals ?? 0) >= 4) x.runsFor++
+      if ((opp.bestRun?.goals ?? 0) >= 4) x.runsAgainst++
+      const d = own.longestDrought
+      if (d) {
+        droughtSum += d.seconds
+        if (!x.droughtMax || d.seconds > x.droughtMax.seconds) x.droughtMax = { ...d, opponent: r.opponent, date: r.game.date }
+      }
+    }
+    x.droughtAvg = x.withEvents ? Math.round(droughtSum / x.withEvents) : null
+    x.scorersAvg = withReport ? Math.round((scorers / withReport) * 10) / 10 : null
+    return x
   }
 
   private addAnalysis(s: TeamSeason, r: TeamGameRow, players: Map<string, SeasonPlayer>) {

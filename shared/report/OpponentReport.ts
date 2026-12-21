@@ -148,6 +148,19 @@ export class OpponentReport {
       points.push(`${de(avg(s.twoMin, n))} Zeitstrafen pro Spiel (Gegner ${de(avg(s.twoMinAgainst, n))}); Überzahl ${s.goalsPowerplay}:${s.concededPowerplay}, Unterzahl ${s.goalsShorthanded}:${s.concededShorthanded} Tore.`)
     }
 
+    const x = s.more
+    if (x) {
+      const r = (v: { won: number; draw: number; lost: number }) => `${v.won}-${v.draw}-${v.lost}`
+      const g = (v: { won: number; draw: number; lost: number }) => v.won + v.draw + v.lost
+      const parts = [`knappe Spiele (max. 2 Tore) ${r(x.close)}`]
+      if (g(x.atHalftime.trailing)) parts.push(`nach Rückstand zur Pause ${r(x.atHalftime.trailing)}`)
+      if (g(x.atHalftime.leading)) parts.push(`nach Führung zur Pause ${r(x.atHalftime.leading)}`)
+      points.push(`Ergebnisse: ${parts.join(', ')}.`)
+      if (x.droughtAvg != null && x.withEvents) {
+        points.push(`Im Schnitt ${Math.round(x.droughtAvg / 60)} Minuten längste Torflaute pro Spiel; Läufe ab 4 Toren: ${x.runsFor} eigene, ${x.runsAgainst} gegnerische (${x.withEvents} Spiele).`)
+      }
+    }
+
     const lefties = s.players.filter((p) => meta.get(p.key)?.throwingHand === 'links').map((p) => p.name)
     if (lefties.length) points.push(`Linkshänder:innen: ${lefties.join(', ')}.`)
     return points

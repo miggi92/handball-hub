@@ -1,7 +1,7 @@
 // Gemeinsame Bausteine der teilbaren PDFs (Gegneranalyse, Spielbericht) auf Basis von jsPDF.
 import { jsPDF } from 'jspdf'
 import { COURT_SVG, SHOT_COLORS } from '~/utils/shots'
-import { GOAL_CORNERS, SHOT_RESULTS, ShotGeometry, type KeeperLine, type Shot, type ShotResult } from '#shared'
+import { GOAL_CORNERS, SHOT_RESULTS, ShotGeometry, type AiSummary, type KeeperLine, type Shot, type ShotResult } from '#shared'
 
 export type RGB = [number, number, number]
 export const C = {
@@ -189,6 +189,39 @@ export abstract class ReportPdf {
       }
     }
     return vb.h * k
+  }
+
+  /** KI-Zusammenfassung: Überschrift, Text, Abschnitte mit Stichpunkten, Hinweis */
+  protected aiSummary(s: AiSummary, title: string) {
+    const d = this.doc
+    this.title(title, `KI-generiert am ${new Date(s.createdAt).toLocaleDateString('de-DE')} – bitte prüfen`, 24)
+    this.font(10.5, 'bold', C.text)
+    const head = d.splitTextToSize(s.headline, CONTENT_W) as string[]
+    d.text(head, PAGE.m, this.y)
+    this.y += head.length * 4.8 + 1
+    this.font(9, 'normal', C.text)
+    for (const line of d.splitTextToSize(s.text, CONTENT_W) as string[]) {
+      this.ensure(4.3)
+      d.text(line, PAGE.m, this.y)
+      this.y += 4.3
+    }
+    for (const sec of s.sections) {
+      this.y += 2
+      this.ensure(10)
+      this.font(8.5, 'bold', C.navy)
+      d.text(sec.title, PAGE.m, this.y)
+      this.y += 4.3
+      for (const item of sec.items) {
+        this.font(9, 'normal', C.text)
+        const lines = d.splitTextToSize(item, CONTENT_W - 5) as string[]
+        this.ensure(lines.length * 4.2)
+        d.setFillColor(...C.navy)
+        d.circle(PAGE.m + 1.2, this.y - 1.1, 0.6, 'F')
+        d.text(lines, PAGE.m + 4, this.y)
+        this.y += lines.length * 4.2 + 0.6
+      }
+    }
+    this.y += 5
   }
 
   /** Tabelle der Torhüter:innen (Mannschaft, Nummer/Name, Würfe aufs Tor, Paraden, Quote, 7m, schwächste Ecke) */

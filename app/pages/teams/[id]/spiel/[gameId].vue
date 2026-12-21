@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Spielanalyse: Ergebnis, automatische Bewertung, Verlauf, Phasen, Positionen, Spieler beider Teams, Notizen
-import { GameAnalyzer, GameInsights, GameReport, H4A, LiveReport, PositionStats, ShotStats, type LiveReportModel, type Shot, type Side } from '#shared'
+import { AiFacts, GameAnalyzer, GameInsights, GameReport, H4A, LiveReport, PositionStats, ShotStats, type AiSummary, type LiveReportModel, type Shot, type Side } from '#shared'
 import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
@@ -74,24 +74,36 @@ const liveReport = computed<LiveReportModel | null>(() => {
 // PDF mit den Inhalten dieser Seite; jsPDF lädt erst beim Teilen nach
 const toast = useToast()
 const sharing = ref(false)
+/** Datenmodell des Spielberichts (inkl. Notizen, falls erlaubt) – für PDF und KI */
+async function buildModel() {
+  const g = game.value!
+  const note = involved.value && access.value.notes ? await repo.getGameNote(id, gameId) : null
+  return GameReport.build({
+    game: g,
+    league: league.data.value?.name ?? '',
+    own: name.value,
+    analysis: analysis.value,
+    spectators: report.value?.spectators ?? null,
+    meta: metaFor,
+    note,
+    today: new Date().toLocaleDateString('sv-SE'),
+  })
+}
+
+// KI-Zusammenfassung: Datenblatt aus Bericht, Live-Erfassung, Saisonschnitt und Notizen
+const aiSummary = ref<AiSummary | null>(null)
+async function aiFacts() {
+  return AiFacts.game({ model: await buildModel(), live: liveReport.value, ownSeason: stats.data.value?.teams[name.value] ?? null })
+}
+
 async function sharePdf() {
   const g = game.value
   if (!g) return
   sharing.value = true
   try {
-    const note = involved.value && access.value.notes ? await repo.getGameNote(id, gameId) : null
-    const model = GameReport.build({
-      game: g,
-      league: league.data.value?.name ?? '',
-      own: name.value,
-      analysis: analysis.value,
-      spectators: report.value?.spectators ?? null,
-      meta: metaFor,
-      note,
-      today: new Date().toLocaleDateString('sv-SE'),
-    })
+    const model = await buildModel()
     const { GameReportPdf } = await import('~/services/GameReportPdf')
-    const result = await new FileShare(new GameReportPdf(model, liveReport.value).blob(), GameReport.fileName(model)).share(
+    const result = await new FileShare(new GameReportPdf(model, liveReport.value, aiSummary.value).blob(), GameReport.fileName(model)).share(
       `${g.home} – ${g.guest}`,
       `Spielbericht ${g.home} – ${g.guest}${model.score ? ` ${model.score}` : ''}`,
     )
@@ -133,6 +145,8 @@ async function sharePdf() {
     <USkeleton v-if="status === 'pending'" class="h-48 w-full rounded-2xl" />
     <UAlert v-else-if="!game.reportId" color="neutral" icon="i-lucide-file-x" title="Kein Spielbericht" description="Für dieses Spiel liegt bei handball4all (noch) kein Spielbericht vor." />
     <UAlert v-else-if="error" color="error" title="Spielbericht konnte nicht geladen werden" :description="error.message" />
+
+    <AiSummaryCard v-if="involved && (analysis || liveReport)" v-model:summary="aiSummary" :team-id="id" kind="game" :subject="gameId" :facts="aiFacts" />
 
     <template v-if="analysis">
       <SectionCard :title="involved ? 'Bewertung' : `Bewertung aus Sicht ${game[side]}`">

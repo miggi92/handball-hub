@@ -2,7 +2,7 @@
 // Nur Darstellung – Inhalte kommen fertig aus shared/report/OpponentReport.ts.
 import { COURT_SVG, SHOT_COLORS } from '~/utils/shots'
 import { C, CONTENT_W, PAGE, ReportPdf, type RGB } from './ReportPdf'
-import { GoalkeeperStats, ImageFit, OpponentReport, SHOT_RESULTS, SHOT_ZONES, ShotGeometry, ShotStats, TeamComparison, type Shot, type ShotResult, type OpponentReportModel, type PointsStep, type ReportGame } from '#shared'
+import { GoalkeeperStats, ImageFit, OpponentReport, SHOT_RESULTS, SHOT_ZONES, ShotGeometry, ShotStats, TeamComparison, type Shot, type ShotResult, type OpponentReportModel, type PointsStep, type ReportGame, type AiSummary } from '#shared'
 
 /** Foto eines Wurfbild-Bogens für den Anhang */
 export interface ReportImage {
@@ -19,14 +19,16 @@ export class OpponentReportPdf extends ReportPdf {
   private readonly shots: Shot[]
   private readonly roster: Map<string, string>
   private readonly ownShots: Shot[]
+  private readonly summary: AiSummary | null
 
   constructor(
     private readonly m: OpponentReportModel,
     /** shots = Würfe des Gegners, ownShots = eigene Würfe (für die gegnerischen Torhüter:innen) */
-    extras: { images?: ReportImage[]; shots?: Shot[]; ownShots?: Shot[]; roster?: Map<string, string> } = {},
+    extras: { images?: ReportImage[]; shots?: Shot[]; ownShots?: Shot[]; roster?: Map<string, string>; summary?: AiSummary | null } = {},
   ) {
     super()
     this.ownShots = extras.ownShots ?? []
+    this.summary = extras.summary ?? null
     this.images = extras.images ?? []
     this.shots = extras.shots ?? []
     this.roster = extras.roster ?? new Map()
@@ -35,6 +37,7 @@ export class OpponentReportPdf extends ReportPdf {
   protected draw() {
     this.cover()
     this.nextDuel()
+    if (this.summary) this.aiSummary(this.summary, 'Scouting-Bericht')
     this.keyPoints()
     this.comparison()
     this.race()

@@ -1,6 +1,6 @@
 // Vertrag für die Daten eines Trainers (Mannschaften, Spielerinfos, Spielnotizen).
 // Zwei Umsetzungen: SupabaseTrainerRepository (mit Account) und LocalTrainerRepository (Demo, im Browser).
-import type { MemberRole, NotificationKind, Position, Shot, ShotChartInfo, TeamRole } from '#shared'
+import type { AiSummary, AiSummaryKind, MemberRole, NotificationKind, Position, Shot, ShotChartInfo, TeamRole } from '#shared'
 
 export interface TeamRecord {
   id: string
@@ -103,6 +103,9 @@ export interface TrainerRepository {
   savePlayer(player: PlayerRecord, owner?: string | null): Promise<PlayerRecord>
   getGameNote(teamId: string, gameId: string): Promise<GameNoteRecord | null>
   saveGameNote(note: GameNoteRecord): Promise<void>
+  /** KI-Zusammenfassung: subject = h4a gID (Spiel) bzw. Kurzname (Gegner) */
+  getAiSummary(teamId: string, kind: AiSummaryKind, subject: string): Promise<AiSummary | null>
+  saveAiSummary(teamId: string, subject: string, summary: AiSummary): Promise<void>
   /** Wurfbilder einer eigenen Mannschaft gegen einen Gegner */
   listShotCharts(teamId: string, opponent: string): Promise<ShotChartRecord[]>
   /** Wurfbild anlegen, optional mit Foto (bereits verkleinert, JPEG) */

@@ -20,6 +20,12 @@ export interface Run {
   to: number
 }
 
+export interface Drought {
+  seconds: number
+  from: number
+  to: number
+}
+
 export interface SideStats {
   team: string
   reportName: string
@@ -35,6 +41,10 @@ export interface SideStats {
   /** Tore je 10-Minuten-Abschnitt */
   segments: number[]
   bestRun: Run | null
+  /** längste Zeit ohne eigenes Tor (ab Anpfiff bzw. bis Abpfiff), nur mit Spielverlauf */
+  longestDrought: Drought | null
+  /** Zeitstrafen (2 Min + Disq.) je 10-Minuten-Abschnitt */
+  penaltySegments: number[]
   maxLead: number
   goalsPowerplay: number // in Überzahl erzielt
   goalsShorthanded: number // in Unterzahl erzielt
@@ -58,6 +68,8 @@ export interface GameAnalysis {
   timeline: { t: number; home: number; guest: number }[]
   leadChanges: number
   ties: number
+  /** Wer hat das erste Tor geworfen? */
+  firstGoal: Side | null
   timeoutEffects: TimeoutEffect[]
   hasEvents: boolean
 }
@@ -66,6 +78,42 @@ export interface SeasonPlayer extends PlayerLine {
   games: number
   numbers: string[]
   lastSeen: string
+  /** Tore in den letzten 5 Spielen der Mannschaft mit Bericht (älteste zuerst; null = nicht dabei) */
+  recent?: (number | null)[]
+}
+
+export interface GoalsSplit {
+  played: number
+  goalsFor: number
+  goalsAgainst: number
+}
+
+/** Zusätzliche Saison-Kennzahlen (optional: ältere zwischengespeicherte Auswertungen haben sie nicht) */
+export interface SeasonExtras {
+  /** Spiele mit höchstens 2 Toren Unterschied */
+  close: Record3
+  /** Spiele mit mindestens 6 Toren Unterschied */
+  clear: Record3
+  /** Endergebnis nach Halbzeitstand */
+  atHalftime: { leading: Record3; level: Record3; trailing: Record3 }
+  /** Endergebnis, wenn wir das erste Tor geworfen bzw. kassiert haben (nur Spiele mit Verlauf) */
+  scoredFirst: Record3
+  concededFirst: Record3
+  home: GoalsSplit
+  away: GoalsSplit
+  /** Ø längste Torflaute pro Spiel in Sekunden (Spiele mit Verlauf) */
+  droughtAvg: number | null
+  droughtMax: (Drought & { opponent: string; date: string }) | null
+  /** Spiele mit einem Lauf von mindestens 4 Toren am Stück (für / gegen uns) */
+  runsFor: number
+  runsAgainst: number
+  /** Zeitstrafen je 10-Minuten-Abschnitt (eigene / Gegner) */
+  penaltySegments: number[]
+  penaltySegmentsAgainst: number[]
+  /** Ø verschiedene Torschütz:innen pro Spiel */
+  scorersAvg: number | null
+  /** Spiele mit Spielverlauf (Basis für Flaute, erstes Tor, Läufe) */
+  withEvents: number
 }
 
 export interface TeamGameRow {
@@ -113,6 +161,7 @@ export interface TeamSeason extends Record3 {
   away: Record3
   games: TeamGameRow[]
   players: SeasonPlayer[]
+  more?: SeasonExtras
 }
 
 export interface PlayerMeta {

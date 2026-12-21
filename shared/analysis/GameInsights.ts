@@ -15,7 +15,7 @@ export class GameInsights {
   }
 
   list(): Insight[] {
-    return [this.halves(), this.sevenM(), ...this.runs(), this.penalties(), this.powerplay(), this.shorthanded(), this.weakestPhase(), this.scorers(), ...this.timeouts()].filter(
+    return [this.halves(), this.sevenM(), this.firstGoal(), ...this.runs(), this.drought(), this.penalties(), this.powerplay(), this.shorthanded(), this.weakestPhase(), this.scorers(), ...this.timeouts()].filter(
       (i): i is Insight => !!i,
     )
   }
@@ -49,6 +49,18 @@ export class GameInsights {
     if (this.own.bestRun && this.own.bestRun.goals >= 4) out.push({ tone: 'good', text: `Bester Lauf: ${r(this.own.bestRun)}` })
     if (this.opp.bestRun && this.opp.bestRun.goals >= 4) out.push({ tone: 'bad', text: `Gegner-Lauf: ${r(this.opp.bestRun)}` })
     return out
+  }
+
+  private firstGoal(): Insight | null {
+    if (!this.a.firstGoal) return null
+    return this.a.firstGoal === this.side ? { tone: 'neutral', text: 'Erstes Tor des Spiels geworfen' } : null
+  }
+
+  /** Torflaute ab 8 Minuten erwähnen */
+  private drought(): Insight | null {
+    const d = this.own.longestDrought
+    if (!d || d.seconds < 480) return null
+    return { tone: 'bad', text: `Längste Torflaute: ${Math.round(d.seconds / 60)} Minuten (${minute(d.from)}–${minute(d.to)})` }
   }
 
   private penalties(): Insight | null {
