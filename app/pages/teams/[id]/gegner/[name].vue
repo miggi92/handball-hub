@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Gegneranalyse: nächstes Duell (wann/wo), direkter Vergleich, Saison-Auswertung inkl. Spielerliste
-import { GoalkeeperStats, OpponentReport, ShotStats, isPlayed } from '#shared'
+import { AiFacts, GoalkeeperStats, LeagueRanks, OpponentReport, ShotStats, isPlayed, type AiSummary } from '#shared'
 import { FileShare } from '~/services/FileShare'
 
 const route = useRoute()
@@ -26,25 +26,49 @@ const oppRoster = computed(() => ShotStats.roster(season.value?.players ?? []))
 const oppKeeperTotal = computed(() => GoalkeeperStats.all(shotCharts.ownShots.value))
 const oppKeepers = computed(() => GoalkeeperStats.byKeeper(shotCharts.ownShots.value).map((k) => ({ ...k, name: k.nr ? (oppRoster.value.get(k.nr) ?? null) : null })))
 
+function buildModel() {
+  return OpponentReport.build({
+    own: name.value,
+    opponent: opponent.value,
+    league: league.data.value!.name,
+    ownSeason: ownSeason.value,
+    oppSeason: season.value!,
+    table: table.value,
+    games: league.data.value!.games,
+    meta: metaFor(opponent.value),
+    today: new Date().toLocaleDateString('sv-SE'),
+  })
+}
+
+// KI-Scouting: Datenblatt aus Saison, Liga-Vergleich, Wurfbildern, Torhüter:innen und Notizen zu früheren Duellen
+const repo = useTrainerRepo()
+const aiSummary = ref<AiSummary | null>(null)
+async function aiFacts() {
+  const duelNotes = await Promise.all(
+    pastDuels.value.map(async (g) => {
+      const n = await repo.getGameNote(id, g.id).catch(() => null)
+      return { date: g.date, score: `${g.home} – ${g.guest} ${g.homeGoals}:${g.guestGoals}`, rating: n?.rating ?? null, notes: n?.notes?.trim() || null }
+    }),
+  )
+  return AiFacts.opponent({
+    model: buildModel(),
+    ranks: stats.data.value ? LeagueRanks.of(opponent.value, stats.data.value.teams) : [],
+    oppSeason: season.value,
+    shooters: ShotStats.byPlayer(shotCharts.allShots.value).map((p) => ({ ...p, name: oppRoster.value.get(p.nr) ?? null })),
+    keepers: oppKeepers.value,
+    duelNotes,
+  })
+}
+
 // PDF wird erst beim Teilen gebaut; jsPDF lädt nur dann nach
 const sharing = ref(false)
 async function sharePdf() {
   if (!season.value || !league.data.value) return
   sharing.value = true
   try {
-    const model = OpponentReport.build({
-      own: name.value,
-      opponent: opponent.value,
-      league: league.data.value.name,
-      ownSeason: ownSeason.value,
-      oppSeason: season.value,
-      table: table.value,
-      games: league.data.value.games,
-      meta: metaFor(opponent.value),
-      today: new Date().toLocaleDateString('sv-SE'),
-    })
+    const model = buildModel()
     const [{ OpponentReportPdf }, images] = await Promise.all([import('~/services/OpponentReportPdf'), shotCharts.reportImages(league.data.value.games)])
-    const pdf = new OpponentReportPdf(model, { images, shots: shotCharts.allShots.value, ownShots: shotCharts.ownShots.value, roster: ShotStats.roster(season.value.players) })
+    const pdf = new OpponentReportPdf(model, { images, shots: shotCharts.allShots.value, ownShots: shotCharts.ownShots.value, summary: aiSummary.value, roster: ShotStats.roster(season.value.players) })
     const result = await new FileShare(pdf.blob(), OpponentReport.fileName(model)).share(
       `Gegneranalyse ${opponent.value}`,
       `Gegneranalyse ${opponent.value} – ${league.data.value.name}`,
@@ -97,6 +121,8 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
 
     <NextGameCard v-if="nextDuel" :game="nextDuel" :team="name" />
 
+    <AiSummaryCard v-if="season && league.data.value" v-model:summary="aiSummary" :team-id="id" kind="opponent" :subject="opponent" :facts="aiFacts" />
+
     <SectionCard v-if="pastDuels.length" title="Direkter Vergleich">
       <div class="divide-y divide-(--ui-border)">
         <GameRow v-for="g in pastDuels" :key="g.id" :game="g" :perspective="name" :to="`/teams/${id}/spiel/${g.id}`" />
@@ -112,7 +138,7 @@ const opponentNext = computed(() => (league.data.value?.games ?? []).filter((g) 
     </SectionCard>
 
     <h2 v-if="season" class="px-1 pt-2 text-sm font-semibold text-(--ui-text-muted)">Saison von {{ opponent }}</h2>
-    <SeasonOverview v-if="season" :season="season" :team="opponent" />
+    <SeasonOverview v-if="season" :season="season" :team="opponent" :league="stats.data.value?.teams" />
     <div v-else-if="stats.status.value === 'pending'" class="space-y-3">
       <p class="text-center text-sm text-(--ui-text-muted)">Spielberichte werden ausgewertet …</p>
       <USkeleton v-for="i in 3" :key="i" class="h-32 w-full rounded-2xl" />

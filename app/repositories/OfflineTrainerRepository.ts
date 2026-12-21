@@ -3,7 +3,7 @@
 // - Schreiben: Spielnotizen, Spielerinfos und Wurfbilder ohne Foto landen ohne Netz in einer Warteschlange (Outbox)
 //   und werden übertragen, sobald wieder Netz da ist. Ausstehende Änderungen werden über gelesene Daten gelegt.
 // - Alles andere (Mannschaft anlegen, Teilen, Foto hochladen, Push) braucht Netz und meldet das verständlich.
-import { Outbox, type MemberRole, type OutboxEntry } from '#shared'
+import { Outbox, type AiSummary, type AiSummaryKind, type MemberRole, type OutboxEntry } from '#shared'
 import type { TeamRecord, GameNoteRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TrainerRepository } from './TrainerRepository'
 
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
@@ -365,6 +365,17 @@ export class OfflineTrainerRepository implements TrainerRepository {
   async saveGameNote(n: GameNoteRecord) {
     const key = `${n.teamId}|${n.gameId}`
     await this.write('note', key, () => this.inner.saveGameNote(n), (box) => box.put('note', key, n))
+  }
+
+  // ---------- KI-Zusammenfassungen (lesen auch offline aus dem Zwischenspeicher; erstellen braucht ohnehin Netz)
+
+  async getAiSummary(teamId: string, kind: AiSummaryKind, subject: string) {
+    return this.read(`ai:${teamId}:${kind}:${subject}`, () => this.inner.getAiSummary(teamId, kind, subject), () => null)
+  }
+
+  async saveAiSummary(teamId: string, subject: string, summary: AiSummary) {
+    await this.live(() => this.inner.saveAiSummary(teamId, subject, summary))
+    this.store(`${this.cachePrefix(await this.uid())}ai:${teamId}:${summary.kind}:${subject}`, summary)
   }
 
   // ---------- Wurfbilder

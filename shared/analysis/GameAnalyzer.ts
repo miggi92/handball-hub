@@ -1,6 +1,6 @@
 import type { GameEvent, ParsedReport, Side, TeamLabels } from '../h4a/types'
 import { nameKey, otherSide } from '../h4a/util'
-import type { GameAnalysis, PlayerLine, SideStats, TimeoutEffect } from './types'
+import type { Drought, GameAnalysis, PlayerLine, SideStats, TimeoutEffect } from './types'
 
 /**
  * Wertet einen Spielbericht aus: Tore/7m/Strafen je Spieler, Verlauf, Läufe,
@@ -40,7 +40,8 @@ export class GameAnalyzer {
   run(): GameAnalysis {
     const stats = { home: this.side('home'), guest: this.side('guest') }
     const { timeline, leadChanges, ties } = this.flow(stats)
-    return { ...stats, timeline, leadChanges, ties, timeoutEffects: this.timeoutEffects(), hasEvents: this.hasEvents }
+    const first = this.events.find((e) => GameAnalyzer.isGoal(e) && e.side)
+    return { ...stats, timeline, leadChanges, ties, firstGoal: first?.side ?? null, timeoutEffects: this.timeoutEffects(), hasEvents: this.hasEvents }
   }
 
   private side(s: Side): SideStats {
@@ -52,6 +53,8 @@ export class GameAnalyzer {
     const count = (type: GameEvent['type']) => own.filter((e) => e.type === type).length
     const segments = [0, 0, 0, 0, 0, 0]
     for (const e of own) if (GameAnalyzer.isGoal(e)) segments[GameAnalyzer.segment(e.t)]! += 1
+    const penaltySegments = [0, 0, 0, 0, 0, 0]
+    for (const e of own) if (e.type === '2min' || e.type === 'disq') penaltySegments[GameAnalyzer.segment(e.t)]! += 1
     const idx = s === 'home' ? 0 : 1
     return {
       team: this.labels[s] ?? sheet.name,
@@ -68,6 +71,8 @@ export class GameAnalyzer {
       timeouts: own.filter((e) => e.type === 'timeout').map((e) => e.t),
       segments,
       bestRun: null,
+      longestDrought: this.hasEvents ? this.drought(own) : null,
+      penaltySegments,
       maxLead: 0,
       goalsPowerplay: 0,
       goalsShorthanded: 0,
@@ -76,6 +81,18 @@ export class GameAnalyzer {
       players: list,
       officials: sheet.officials,
     }
+  }
+
+  /** Längste Zeit ohne eigenes Tor, vom Anpfiff bis zum letzten Ereignis (mind. 60:00) */
+  private drought(own: GameEvent[]): Drought {
+    const end = Math.max(3600, this.events.at(-1)?.t ?? 0)
+    const marks = [0, ...own.filter(GameAnalyzer.isGoal).map((e) => e.t), end]
+    let best: Drought = { seconds: 0, from: 0, to: 0 }
+    for (let i = 1; i < marks.length; i++) {
+      const seconds = marks[i]! - marks[i - 1]!
+      if (seconds > best.seconds) best = { seconds, from: marks[i - 1]!, to: marks[i]! }
+    }
+    return best
   }
 
   private rosterMap(s: Side) {

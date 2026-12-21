@@ -124,7 +124,19 @@ export class GameReport {
       { label: 'Auszeiten', own: o.timeouts.length, opp: g.timeouts.length },
       { label: 'Höchste Führung', own: o.maxLead, opp: g.maxLead },
       { label: 'Bester Lauf', own: o.bestRun?.goals ?? 0, opp: g.bestRun?.goals ?? 0 },
+      ...(a.hasEvents
+        ? [
+            { label: 'Längste Torflaute', own: GameReport.mmss(o.longestDrought?.seconds), opp: GameReport.mmss(g.longestDrought?.seconds) },
+            { label: 'Erstes Tor', own: a.firstGoal === side ? 'ja' : '–', opp: a.firstGoal === otherSide(side) ? 'ja' : '–' },
+          ]
+        : []),
     ]
+  }
+
+  /** Sekunden -> "8:30 min" */
+  static mmss(s: number | null | undefined) {
+    if (s == null) return '–'
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`
   }
 
   static team(a: GameAnalysis, side: Side, name: string, meta: Map<string, PlayerMeta>): GameReportTeam {

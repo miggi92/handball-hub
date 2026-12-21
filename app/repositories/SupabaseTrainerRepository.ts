@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { MemberRole } from '#shared'
+import type { AiSummary, AiSummaryKind, MemberRole } from '#shared'
 import { StoredSession } from '~/services/StoredSession'
 import type { GameNoteRecord, InviteInfo, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
@@ -106,6 +106,19 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     const { error } = await this.db
       .from('game_notes')
       .upsert({ team_id: n.teamId, game_id: n.gameId, rating: n.rating, notes: n.notes }, { onConflict: 'team_id,game_id' })
+    if (error) throw error
+  }
+
+  async getAiSummary(teamId: string, kind: AiSummaryKind, subject: string) {
+    const { data, error } = await this.db.from('ai_summaries').select('content').eq('team_id', teamId).eq('kind', kind).eq('subject', subject).maybeSingle()
+    if (error) throw error
+    return (data?.content as AiSummary | undefined) ?? null
+  }
+
+  async saveAiSummary(teamId: string, subject: string, summary: AiSummary) {
+    const { error } = await this.db
+      .from('ai_summaries')
+      .upsert({ team_id: teamId, kind: summary.kind, subject, content: summary, updated_at: new Date().toISOString() }, { onConflict: 'team_id,kind,subject' })
     if (error) throw error
   }
 

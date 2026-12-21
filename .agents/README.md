@@ -16,6 +16,7 @@ Bitte bei größeren Änderungen die passende Datei mitpflegen.
 | [wurfbilder.md](wurfbilder.md) | Wurfbilder: Datenmodell, Foto-Erkennung (Claude), Editor, PDF |
 | [live.md](live.md) | Live-Erfassung: Ablauf, Speichern, Spieluhr, h4a-Liveticker |
 | [offline.md](offline.md) | Offline-Modus: Service Worker, Zwischenspeicher, Warteschlange, Anmeldung ohne Netz |
+| [ki.md](ki.md) | KI-Zusammenfassungen: Datenblatt, Prompt, Speicherung, PDF |
 | [roadmap.md](roadmap.md) | Offene Ideen |
 
 Kurzfassung für den Einstieg: `AGENTS.md` im Repo-Root.

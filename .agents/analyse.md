@@ -25,9 +25,20 @@ Spieler über `nameKey` zusammengefasst (`games`, `numbers`, `lastSeen`).
 ## Positionen (`PositionStats`)
 Tore je Position aus den Spielerinfos des Trainers; ohne Info → „Position unbekannt“.
 
+## Weitere Kennzahlen
+- Spiel (`GameAnalyzer`): `firstGoal` (wer das erste Tor warf), `longestDrought` je Seite (längste Zeit ohne eigenes
+  Tor vom Anpfiff bis mind. 60:00), `penaltySegments` (2 Min + Disq. je 10 Minuten). In `GameInsights` (Torflaute ab
+  8 Minuten, erstes Tor) und `GameReport.compare` („Längste Torflaute", „Erstes Tor").
+- Saison (`TeamSeasonAnalyzer.extras` → `TeamSeason.more`, optional wegen zwischengespeicherter Altdaten):
+  knappe (≤ 2) und deutliche (≥ 6) Spiele, Endergebnis nach Halbzeitstand und nach erstem Tor, Heim/Auswärts-Tore,
+  Ø/max. längste Torflaute, Spiele mit Läufen ≥ 4 (für/gegen), Zeitstrafen je Phase, Ø Torschütz:innen.
+  `SeasonPlayer.recent`: Tore in den letzten 5 Spielen mit Bericht („Form" in der Spielerliste).
+- Liga-Vergleich (`LeagueRanks`): Platz und Liga-Schnitt bei Toren, Gegentoren, Tordifferenz (gesamt/2. HZ),
+  7m-Quote, 2 Min, Überzahl-Toren, Gegentoren in den letzten 10 Minuten; `extremes()` = oberes/unteres Viertel.
+- Tests: `tests/stats.test.ts`.
+
 ## Ideen für mehr
-Torhüter-Paraden (nicht im Bericht), Tore nach Spielstand (knapp/deutlich), Heim/Auswärts-Splits pro Spieler,
-Strafen-Häufung pro Spielphase, Vergleich mit Liga-Durchschnitt.
+Heim/Auswärts-Splits pro Spieler, Tore nach Spielstand (führend/zurückliegend).
 
 ## Vergleich eigene Mannschaft vs. Gegner (`TeamComparison`)
 Auf der Gegnerseite („Wir im Vergleich“), Grundlage sind die `TeamSeason`-Werte beider Mannschaften aus derselben Liga.

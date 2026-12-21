@@ -1,6 +1,6 @@
 // Zeichnet ein gespieltes Spiel (GameReportModel) als A4-PDF – Inhalte wie auf der Spielseite.
 import { C, CONTENT_W, PAGE, ReportPdf, type RGB } from './ReportPdf'
-import { GameReport, SHOT_ZONES, type GameReportModel, type GameReportTeam, type LiveReportModel, type LiveSideReport } from '#shared'
+import { GameReport, SHOT_ZONES, type GameReportModel, type GameReportTeam, type LiveReportModel, type LiveSideReport, type AiSummary } from '#shared'
 
 /** Farbe heller mischen (für Flächen hinter Linien) */
 const tint = (c: RGB, k = 0.75): RGB => c.map((v) => Math.round(v + (255 - v) * k)) as RGB
@@ -10,6 +10,8 @@ export class GameReportPdf extends ReportPdf {
     private readonly m: GameReportModel,
     /** Auswertung der Live-Erfassung (falls zu diesem Spiel Würfe getippt wurden) */
     private readonly live: LiveReportModel | null = null,
+    /** KI-Zusammenfassung (falls erstellt) */
+    private readonly summary: AiSummary | null = null,
   ) {
     super()
   }
@@ -17,6 +19,7 @@ export class GameReportPdf extends ReportPdf {
   protected draw() {
     this.cover()
     this.result()
+    if (this.summary) this.aiSummary(this.summary, 'KI-Zusammenfassung')
     this.insights()
     this.flow()
     this.comparison()

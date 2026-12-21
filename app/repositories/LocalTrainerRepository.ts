@@ -1,3 +1,4 @@
+import type { AiSummary, AiSummaryKind } from '#shared'
 import type { GameNoteRecord, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
 interface Store {
@@ -5,6 +6,7 @@ interface Store {
   players: PlayerRecord[]
   notes: GameNoteRecord[]
   shotCharts: ShotChartRecord[]
+  aiSummaries?: { teamId: string; subject: string; summary: AiSummary }[]
 }
 
 /** Demo-Modus: alles im localStorage des Browsers, ohne Account. */
@@ -86,6 +88,17 @@ export class LocalTrainerRepository implements TrainerRepository {
   async saveGameNote(n: GameNoteRecord) {
     const s = this.read()
     s.notes = [...s.notes.filter((x) => !(x.teamId === n.teamId && x.gameId === n.gameId)), n]
+    this.write(s)
+  }
+
+  async getAiSummary(teamId: string, kind: AiSummaryKind, subject: string) {
+    return this.read().aiSummaries?.find((x) => x.teamId === teamId && x.subject === subject && x.summary.kind === kind)?.summary ?? null
+  }
+
+  async saveAiSummary(teamId: string, subject: string, summary: AiSummary) {
+    const s = this.read()
+    const keep = (s.aiSummaries ?? []).filter((x) => !(x.teamId === teamId && x.subject === subject && x.summary.kind === summary.kind))
+    s.aiSummaries = [...keep, { teamId, subject, summary }]
     this.write(s)
   }
 

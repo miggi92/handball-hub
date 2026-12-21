@@ -2,7 +2,7 @@
 // Spielerliste mit Toren, 7m, Strafen. Antippen öffnet die Bearbeitung der Spielerinfos.
 import type { PlayerLine, PlayerMeta, SeasonPlayer } from '#shared'
 
-type Row = PlayerLine & Partial<Pick<SeasonPlayer, 'games'>>
+type Row = PlayerLine & Partial<Pick<SeasonPlayer, 'games' | 'recent'>>
 const props = withDefaults(defineProps<{ players: Row[]; meta: Map<string, PlayerMeta>; season?: boolean; editable?: boolean }>(), { editable: true })
 const emit = defineEmits<{ edit: [name: string] }>()
 
@@ -48,6 +48,7 @@ const sortItems = [
           <span class="tabular shrink-0 text-right">
             <span class="block text-lg leading-tight font-bold">{{ p.goals }}</span>
             <span v-if="season && p.games" class="block text-[10px] text-(--ui-text-muted)">{{ perGame(p.goals, p.games) }}/Sp · {{ p.games }} Sp</span>
+            <span v-if="season && p.recent?.some((g) => g != null)" class="block text-[10px] text-(--ui-text-muted)" :title="'Tore in den letzten Spielen (älteste zuerst)'">Form {{ p.recent.map((g) => (g == null ? '–' : g)).join('·') }}</span>
           </span>
         </button>
       </li>

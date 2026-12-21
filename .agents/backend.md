@@ -31,13 +31,13 @@
 
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
-Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts`, `shot_entries`, `team_sharing` und `team_sharing_private_helpers` sind dort eingespielt; Security-Advisor: nur der erwartete
+Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts`, `shot_entries`, `team_sharing`, `team_sharing_private_helpers`, `ai_summaries` und `teams_select_owner` sind dort eingespielt; Security-Advisor: nur der erwartete
 Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key) und „security definer
 aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen Link-Token).
 
 | Tabelle | Inhalt | RLS |
 | --- | --- | --- |
-| `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | lesen: alle Mitglieder; ändern/löschen: Eigentümer |
+| `teams` | betreute Mannschaften: `og`, `league_id`, `league_short`, `league_name`, `team_name` (Kurzname), `club`, `season` | lesen: Eigentümer (direkt über `owner_id`, nötig für insert … returning) und alle Mitglieder; ändern/löschen: Eigentümer |
 | `team_members` | Mitglieder geteilter Mannschaften: `(team_id, user_id)`, `role` (`coach`/`player`), `name`, `email` | lesen: Mitglieder; Rolle ändern/entfernen: Eigentümer; austreten: selbst. Anlegen nur über `accept_invite` |
 | `team_invites` | Einladungslinks: `token`, `role`, `expires_at` (14 Tage, mehrfach nutzbar) | nur Eigentümer |
 | `players` | Spielerinfos pro `(owner_id, club, name_key)`: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen | Eigentümer + Co-Trainer:innen seiner Mannschaften (`private.coaches_for`) |
@@ -45,6 +45,7 @@ aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen 
 | `h4a_reports` | `sgid`, `parser_version`, `data` (jsonb) | lesen: angemeldet; schreiben: nur Secret Key |
 | `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
 | `shot_charts` | Wurfbilder je `(team_id, opponent)`: optional Foto (`storage_path`, Bildmaße), `shots` (jsonb, digitale Würfe), `game_id`/`taken_on`, `notes` | lesen/anlegen: alle Mitglieder; ändern/löschen: eigene, Eigentümer + Co alle |
+| `ai_summaries` | KI-Zusammenfassungen je `(team_id, kind, subject)`: `kind` `game` (subject = gID) oder `opponent` (subject = Kurzname), `content` (jsonb, `AiSummary`) | Eigentümer + Co-Trainer:innen (enthält Inhalte aus Notizen) |
 | `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
 
 Storage: privater Bucket `shot-charts` (max. 5 MB, JPEG/PNG/WebP), Pfad `<uploader>/<id>.jpg`; Hochladen nur in den
