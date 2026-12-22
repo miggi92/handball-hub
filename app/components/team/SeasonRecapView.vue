@@ -20,12 +20,13 @@ const selected = computed(() =>
     .map((l) => (l.key === 'sevenM' && withName.value && topSevenM.value ? { ...l, value: `${l.value} (${topSevenM.value})` } : l)),
 )
 const text = computed(() => SeasonRecap.text(title.value, selected.value))
+const explanations = computed(() => SeasonRecap.explanations(selected.value))
 
 function toggle(key: string, on: boolean) {
   hidden.value = on ? hidden.value.filter((k) => k !== key) : [...hidden.value, key]
 }
-async function send(how: 'share' | 'copy') {
-  const r = await new TextShare(text.value)[how]()
+async function send(content: string, how: 'share' | 'copy') {
+  const r = await new TextShare(content)[how]()
   if (r === 'copied') toast.add({ title: 'Text kopiert', color: 'success', icon: 'i-lucide-copy' })
   if (r === 'failed') toast.add({ title: 'Kopieren nicht möglich', description: 'Bitte den Text in der Vorschau markieren.', color: 'error' })
 }
@@ -47,10 +48,7 @@ async function send(how: 'share' | 'copy') {
         <li v-for="l in lines" :key="l.key">
           <label class="flex min-h-11 cursor-pointer items-center gap-3 py-2">
             <UCheckbox :model-value="!hidden.includes(l.key)" :aria-label="l.label" @update:model-value="toggle(l.key, $event === true)" />
-            <span class="min-w-0 flex-1 text-sm">
-              {{ l.label }}
-              <span v-if="l.hint" class="block text-xs text-(--ui-text-muted)">{{ l.hint }}</span>
-            </span>
+            <span class="min-w-0 flex-1 text-sm">{{ l.label }}</span>
             <span class="tabular font-semibold">{{ l.value }}</span>
           </label>
         </li>
@@ -79,9 +77,17 @@ async function send(how: 'share' | 'copy') {
         </UFormField>
         <p class="rounded-xl bg-(--ui-bg-muted) p-4 text-center text-sm leading-relaxed whitespace-pre-line select-text">{{ text }}</p>
         <div class="grid grid-cols-2 gap-2">
-          <UButton block size="lg" icon="i-lucide-copy" label="Kopieren" @click="send('copy')" />
-          <UButton block size="lg" variant="soft" icon="i-lucide-share-2" label="Teilen" @click="send('share')" />
+          <UButton block size="lg" icon="i-lucide-copy" label="Kopieren" @click="send(text, 'copy')" />
+          <UButton block size="lg" variant="soft" icon="i-lucide-share-2" label="Teilen" @click="send(text, 'share')" />
         </div>
+      </div>
+    </SectionCard>
+
+    <SectionCard v-if="explanations" title="Erklärungen" description="Was hinter den ausgewählten Zahlen steckt – nicht Teil des Beitragstexts">
+      <p class="rounded-xl bg-(--ui-bg-muted) p-4 text-sm leading-relaxed whitespace-pre-line select-text">{{ explanations }}</p>
+      <div class="mt-3 grid grid-cols-2 gap-2">
+        <UButton block size="lg" icon="i-lucide-copy" label="Kopieren" aria-label="Erklärungen kopieren" @click="send(explanations, 'copy')" />
+        <UButton block size="lg" variant="soft" icon="i-lucide-share-2" label="Teilen" aria-label="Erklärungen teilen" @click="send(explanations, 'share')" />
       </div>
     </SectionCard>
   </div>

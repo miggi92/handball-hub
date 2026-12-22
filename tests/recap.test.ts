@@ -77,6 +77,10 @@ describe('Saison-Rückblick', () => {
     expect(SeasonRecap.topSevenM([p('Emma Beispiel', 5), p('Fiona Muster', 5)])).toBeNull()
     expect(SeasonRecap.topSevenM([p('Emma Beispiel', 0)])).toBeNull()
   })
+  test('Erklärungen getrennt, nur für Zahlen mit Hinweis', () => {
+    const lines = SeasonRecap.lines(s).filter((l) => ['played', 'goals', 'warnings'].includes(l.key))
+    expect(SeasonRecap.explanations(lines)).toBe('Tore: geworfen : kassiert\nGelbe Karten: inkl. Bank')
+  })
   test('Text mit Überschrift', () => {
     expect(SeasonRecap.text('Hinrunde', SeasonRecap.lines(s).slice(0, 2))).toBe('Hinrunde\n\nSpiele: 3\nSiege: 1')
   })

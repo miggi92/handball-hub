@@ -59,6 +59,14 @@ export class SeasonRecap {
     return first.name.trim().split(/\s+/)[0] ?? null
   }
 
+  /** Erklärungen zu den Zahlen, getrennt vom Beitragstext: "Gelbe Karten: inkl. Bank" */
+  static explanations(lines: RecapLine[]) {
+    return lines
+      .filter((l) => l.hint)
+      .map((l) => `${l.label}: ${l.hint}`)
+      .join('\n')
+  }
+
   /** Fertiger Text: Titel, Leerzeile, eine Zeile je Kennzahl */
   static text(title: string, lines: RecapLine[]) {
     const body = lines.map((l) => `${l.label}: ${l.value}`).join('\n')
