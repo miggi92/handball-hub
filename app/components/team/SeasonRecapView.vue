@@ -10,6 +10,7 @@ const { startPoints, start, travel } = useSeasonTravel(() => props.teamId)
 const title = ref('Unsere Saison bisher ✨')
 const hidden = ref<string[]>([])
 const withName = ref(false)
+const showExplanations = ref(false)
 
 const startItems = computed(() => startPoints.value.map((v) => ({ label: v.town, value: v.postal })))
 const lines = computed(() => SeasonRecap.lines(props.season, travel.value?.total ?? null))
@@ -83,7 +84,18 @@ async function send(content: string, how: 'share' | 'copy') {
       </div>
     </SectionCard>
 
-    <SectionCard v-if="explanations" title="Erklärungen" description="Was hinter den ausgewählten Zahlen steckt – nicht Teil des Beitragstexts">
+    <UButton
+      v-if="explanations"
+      block
+      color="neutral"
+      variant="ghost"
+      icon="i-lucide-circle-help"
+      :trailing-icon="showExplanations ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+      :label="showExplanations ? 'Erklärungen ausblenden' : 'Erklärungen anzeigen'"
+      :aria-expanded="showExplanations"
+      @click="showExplanations = !showExplanations"
+    />
+    <SectionCard v-if="explanations && showExplanations" title="Erklärungen" description="Was hinter den ausgewählten Zahlen steckt – nicht Teil des Beitragstexts">
       <p class="rounded-xl bg-(--ui-bg-muted) p-4 text-sm leading-relaxed whitespace-pre-line select-text">{{ explanations }}</p>
       <div class="mt-3 grid grid-cols-2 gap-2">
         <UButton block size="lg" icon="i-lucide-copy" label="Kopieren" aria-label="Erklärungen kopieren" @click="send(explanations, 'copy')" />
