@@ -24,6 +24,7 @@ describe('Spiel: weitere Kennzahlen', () => {
 })
 
 describe('Saison: weitere Kennzahlen', () => {
+  const a = GameAnalyzer.analyze(report, teams)
   const g = (id: string, sGID: string | number, date: string, home: string, guest: string, hg: string, gg: string, h1: string, g1: string) =>
     LeagueMapper.game({
       gID: id, sGID, gNo: id, gDate: date, gWDay: 'So', gTime: '17:00', gHomeTeam: home, gGuestTeam: guest,
@@ -48,6 +49,8 @@ describe('Saison: weitere Kennzahlen', () => {
     expect(s.more!.droughtMax).toMatchObject({ seconds: 1800, opponent: 'TV Musterstadt' })
     expect(s.more!.penaltySegments).toEqual([0, 1, 0, 0, 1, 0])
     expect(s.more!.scorersAvg).toBeGreaterThan(0)
+    expect(s.more!.bestRun).toMatchObject({ goals: a.guest.bestRun!.goals, opponent: 'TV Musterstadt' })
+    expect(s.more!.spectators).toEqual({ total: report.spectators, games: 1 })
   })
   test('Form der Spieler:innen', () => {
     expect(s.players[0]!.recent).toEqual([3])
