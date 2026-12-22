@@ -17,15 +17,15 @@ export class SeasonRecap {
       { key: 'won', label: 'Siege', value: String(s.won) },
       { key: 'lost', label: 'Niederlagen', value: String(s.lost) },
       { key: 'draw', label: 'Unentschieden', value: String(s.draw) },
-      { key: 'goals', label: 'Tore', value: `${s.goalsFor}:${s.goalsAgainst}` },
-      { key: 'goalsAvg', label: 'Tore pro Spiel', value: s.played ? avg(s.goalsFor, s.played).toLocaleString('de-DE') : '–' },
+      { key: 'goals', label: 'Tore', value: `${s.goalsFor}:${s.goalsAgainst}`, hint: 'geworfen : kassiert' },
+      { key: 'goalsAvg', label: 'Tore pro Spiel', value: s.played ? avg(s.goalsFor, s.played).toLocaleString('de-DE') : '–', hint: 'eigene Tore im Schnitt' },
     ]
     const best = s.games.filter((g) => g.result === 'S').sort((a, b) => b.goalsFor - b.goalsAgainst - (a.goalsFor - a.goalsAgainst))[0]
     if (best) lines.push({ key: 'bestWin', label: 'Höchster Sieg', value: `${best.goalsFor}:${best.goalsAgainst} gegen ${best.opponent}` })
     // Karten, Strafen und 7m gibt es nur aus Spielberichten
     if (s.withReport)
       lines.push(
-        { key: 'disq', label: 'Blaue/rote Karten', value: String(s.disq) },
+        { key: 'disq', label: 'Blaue/rote Karten', value: String(s.disq), hint: 'Disqualifikationen, inkl. Bank' },
         { key: 'warnings', label: 'Gelbe Karten', value: String(s.warnings), hint: 'inkl. Bank' },
         { key: 'twoMin', label: '2 Minuten', value: String(s.twoMin), hint: 'inkl. Bank' },
         { key: 'sevenM', label: '7-Meter-Tore', value: String(s.sevenMGoals), hint: `von ${s.sevenMAttempts} Versuchen` },
@@ -38,16 +38,16 @@ export class SeasonRecap {
       )
     if (s.withReport) {
       lines.push(
-        { key: 'scorers', label: 'Verschiedene Torschütz:innen', value: String(s.players.filter((p) => p.goals > 0).length) },
-        { key: 'powerplay', label: 'Tore in Überzahl', value: String(s.goalsPowerplay) },
-        { key: 'shorthanded', label: 'Tore in Unterzahl', value: String(s.goalsShorthanded) },
-        { key: 'timeouts', label: 'Auszeiten', value: String(s.timeouts) },
+        { key: 'scorers', label: 'Verschiedene Torschütz:innen', value: String(s.players.filter((p) => p.goals > 0).length), hint: 'mit mindestens einem Tor' },
+        { key: 'powerplay', label: 'Tore in Überzahl', value: String(s.goalsPowerplay), hint: 'während der Gegner eine Zeitstrafe hatte' },
+        { key: 'shorthanded', label: 'Tore in Unterzahl', value: String(s.goalsShorthanded), hint: 'während wir eine Zeitstrafe hatten' },
+        { key: 'timeouts', label: 'Auszeiten', value: String(s.timeouts), hint: 'nur eigene, alle Spiele zusammen' },
       )
     }
     const { bestRun, droughtMax, spectators } = s.more ?? {}
-    if (bestRun) lines.push({ key: 'bestRun', label: 'Längster Lauf', value: `${bestRun.goals} Tore am Stück`, hint: `gegen ${bestRun.opponent}` })
-    if (droughtMax) lines.push({ key: 'drought', label: 'Längste Torflaute', value: `${Math.round(droughtMax.seconds / 60)} Minuten`, hint: `gegen ${droughtMax.opponent}` })
-    if (spectators?.games) lines.push({ key: 'spectators', label: 'Zuschauer', value: spectators.total.toLocaleString('de-DE'), hint: `aus ${spectators.games} Spielen mit Angabe` })
+    if (bestRun) lines.push({ key: 'bestRun', label: 'Längster Lauf', value: `${bestRun.goals} Tore am Stück`, hint: `ohne Gegentor dazwischen, gegen ${bestRun.opponent}` })
+    if (droughtMax) lines.push({ key: 'drought', label: 'Längste Torflaute', value: `${Math.round(droughtMax.seconds / 60)} Minuten`, hint: `ohne eigenes Tor, gegen ${droughtMax.opponent}` })
+    if (spectators?.games) lines.push({ key: 'spectators', label: 'Zuschauer', value: `${spectators.total.toLocaleString('de-DE')} (Ø ${Math.round(spectators.total / spectators.games)} pro Spiel)`, hint: `heim und auswärts, ${spectators.games} von ${s.played} Spielen mit Angabe` })
     if (km != null) lines.push({ key: 'km', label: 'Gefahrene Kilometer', value: `ca. ${km.toLocaleString('de-DE')}`, hint: 'Auswärtsspiele hin und zurück, ein Auto' })
     return lines
   }

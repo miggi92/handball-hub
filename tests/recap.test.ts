@@ -63,7 +63,7 @@ describe('Saison-Rückblick', () => {
     expect(value('scorers')).toBe('1')
     expect(value('bestRun')).toBe('6 Tore am Stück')
     expect(value('drought')).toBe('10 Minuten')
-    expect(value('spectators')).toBe('120')
+    expect(value('spectators')).toBe('120 (Ø 60 pro Spiel)')
     expect(value('bestRun', { ...s, more: undefined })).toBeUndefined()
   })
   test('ohne Berichte keine Strafen/7m, ohne Strecke keine Kilometer', () => {
