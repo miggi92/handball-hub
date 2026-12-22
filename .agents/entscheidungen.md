@@ -50,7 +50,8 @@ Neue Entscheidungen unten anhängen (Datum, Entscheidung, Grund, verworfene Alte
 
 ### Festspielen wird eingebunden, nicht neu gebaut
 - Regeln: `shared/festspielen.js` ist eine Kopie aus miggi92/Festspielen (Repo ist privat → keine npm-Git-Abhängigkeit
-  auf Vercel). Daten: die veröffentlichte `data.json` der Festspielen-Seite (GitHub Pages), serverseitig gecacht.
+  auf Vercel). Daten Frauen: die veröffentlichten Dateien der Festspielen-Seite (GitHub Pages), serverseitig gecacht.
+- Männer gibt es dort nicht → der Server berechnet sie aus den handball4all-Spielberichten (`FestspielenSource`).
 - Mehrwert: Trainerbank kennt U21-Spielerinnen aus den Spielerinfos und zeigt sie als „spielt sich nicht fest“.
 
 ### Diagrammfarben

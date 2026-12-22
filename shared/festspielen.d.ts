@@ -2,6 +2,7 @@
 export const STATUS: { FREE: 'frei'; LOCKED: 'fest' }
 export const CAT_LABEL: Record<string, string>
 export function parseTeam(team: string): { club: string; rank: number }
+export function relatedTeam(club: string, team: string): boolean
 export function nameKey(name: string): string
 export function youthIndex(games: any[]): Map<string, any[]>
 export function computeClub(games: any[], club: string, now?: string, youth?: Map<string, any[]>): FestspielenResult
@@ -28,7 +29,8 @@ export interface FestspielenViolation {
   reasons: { type: string; text: string }[]
 }
 export interface FestspielenResult {
-  teams: { name: string; rank: number }[]
+  /** missing = vergangene Spiele ohne Spielbericht */
+  teams: { name: string; rank: number; missing: number }[]
   players: FestspielenPlayer[]
   violations: FestspielenViolation[]
 }

@@ -12,13 +12,14 @@ shared/                     Fachlogik ohne Framework – läuft in App, Server u
   h4a/schedule/TeamNameMatcher  Kurzname (Spielplan) ↔ Langname (Tabelle)
   analysis/                 GameAnalyzer, TeamSeasonAnalyzer, PositionStats, GameInsights, positions, format, types
   festspielen.js (+ .d.ts)  Regeln aus dem Festspielen-Repo (Kopie)
+  festspielen/              LeagueClass (Männer/Frauen aus dem Liga-Kürzel), ClubFestspielen (Status je Verein + Klasse)
 
 server/                     Nitro (läuft als Serverless-Funktion)
   services/H4aClient.ts     HTTP-Client für spo.handball4all.de (JSON + PDF)
   services/ReportStore.ts   Cache für geparste Berichte: Speicher → Supabase → h4a
   utils/h4a.ts              Singletons + gecachte Funktionen (defineCachedFunction)
   api/h4a/…                 orgs, leagues, league/[id], league/[id]/stats, report/[sgid]
-  api/festspielen.get.ts    Proxy/Cache für Festspielen-data.json
+  api/festspielen/          Festspiel-Daten je Verein und Klasse, Vereinsliste
 
 app/                        Nuxt-App (SPA)
   repositories/             TrainerRepository (Interface) + Supabase- und Local-Implementierung

@@ -10,7 +10,8 @@
 | `GET /api/h4a/league/:id/live?og=216` | laufende Spiele mit Ticker-Token | 30 s |
 | `GET /api/h4a/ticker/:token` | h4a-Liveticker (`LiveTicker`) | 10 s |
 | `GET /api/h4a/report/:sgid?home=&guest=` | geparster Spielbericht (`ParsedReport`) | dauerhaft (ReportStore) |
-| `GET /api/festspielen` | Festspielen-`data.json` durchgereicht | 30 min, SWR |
+| `GET /api/festspielen?og=&club=&gender=m\|w` | Spiele + Kader eines Vereins für den Festspiel-Status, siehe `festspielen.md` | 10 min, SWR |
+| `GET /api/festspielen/vereine?gender=m\|w` | Vereine für die Auswahl | 30 min, SWR |
 | `GET/POST /api/cron/notify` | Push-Job (Bearer `CRON_SECRET`), siehe `benachrichtigungen.md` | – |
 | `POST /api/push/test` | Testnachricht an eigene Geräte (Login nötig) | – |
 | `POST /api/shot-charts/recognize` | Würfe aus Wurfbild-Foto erkennen (Claude; Login nötig), siehe `wurfbilder.md` | – |
@@ -70,7 +71,7 @@ Geprüft mit PGlite: Schema läuft durch, RLS trennt Nutzer, fremde Notizen/Cach
 | --- | --- |
 | `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_KEY` | Supabase (publishable key). Fehlen sie → Demo-Modus |
 | `NUXT_SUPABASE_SECRET_KEY` | nur Server: dauerhafter Bericht-Cache |
-| `NUXT_FESTSPIELEN_DATA_URL` | URL oder lokaler Pfad der Festspielen-`data.json` |
+| `NUXT_FESTSPIELEN_DATA_URL` | Ordner (URL oder lokaler Pfad) mit `index.json` und `d-<bezirk>.json` des Festspielen-Projekts |
 | `NUXT_PUBLIC_DEMO=true` | Demo-Modus erzwingen |
 | `NUXT_PUBLIC_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY`, `NUXT_VAPID_SUBJECT`, `CRON_SECRET` | Push, siehe `benachrichtigungen.md` |
 | `NUXT_ANTHROPIC_API_KEY` | nur Server: Foto-Erkennung von Wurfbildern (ohne → ausgeblendet) |
