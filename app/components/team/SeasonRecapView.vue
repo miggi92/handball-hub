@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Saison-Rückblick: Zahlen auswählen, eigene Zeilen ergänzen, Text für Social Media kopieren oder teilen
+// Saison-Rückblick: Zahlen auswählen, Text für Social Media kopieren oder teilen
 import { SeasonRecap, type TeamSeason } from '#shared'
 import { TextShare } from '~/services/TextShare'
 
@@ -8,7 +8,6 @@ const toast = useToast()
 const { startPoints, start, travel } = useSeasonTravel(() => props.teamId)
 
 const title = ref('Unsere Saison bisher ✨')
-const own = ref('')
 const hidden = ref<string[]>([])
 const withName = ref(false)
 
@@ -20,7 +19,7 @@ const selected = computed(() =>
     .filter((l) => !hidden.value.includes(l.key))
     .map((l) => (l.key === 'sevenM' && withName.value && topSevenM.value ? { ...l, value: `${l.value} (${topSevenM.value})` } : l)),
 )
-const text = computed(() => SeasonRecap.text(title.value, selected.value, own.value))
+const text = computed(() => SeasonRecap.text(title.value, selected.value))
 
 function toggle(key: string, on: boolean) {
   hidden.value = on ? hidden.value.filter((k) => k !== key) : [...hidden.value, key]
@@ -77,9 +76,6 @@ async function send(how: 'share' | 'copy') {
       <div class="space-y-3">
         <UFormField label="Überschrift">
           <UInput v-model="title" class="w-full" />
-        </UFormField>
-        <UFormField label="Eigene Zeilen" help="Wird nicht gespeichert">
-          <UTextarea v-model="own" :rows="3" autoresize class="w-full" placeholder="Offene Strafen: …&#10;Getrunkene Radler: …" />
         </UFormField>
         <p class="rounded-xl bg-(--ui-bg-muted) p-4 text-center text-sm leading-relaxed whitespace-pre-line select-text">{{ text }}</p>
         <div class="grid grid-cols-2 gap-2">

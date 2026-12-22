@@ -59,9 +59,9 @@ export class SeasonRecap {
     return first.name.trim().split(/\s+/)[0] ?? null
   }
 
-  /** Fertiger Text: Titel, Leerzeile, eine Zeile je Kennzahl, danach eigene Zeilen */
-  static text(title: string, lines: RecapLine[], own = '') {
-    const body = [...lines.map((l) => `${l.label}: ${l.value}`), ...own.split('\n').map((l) => l.trim()).filter(Boolean)].join('\n')
+  /** Fertiger Text: Titel, Leerzeile, eine Zeile je Kennzahl */
+  static text(title: string, lines: RecapLine[]) {
+    const body = lines.map((l) => `${l.label}: ${l.value}`).join('\n')
     return [title.trim(), body].filter(Boolean).join('\n\n')
   }
 }

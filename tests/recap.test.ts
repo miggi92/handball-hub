@@ -77,7 +77,7 @@ describe('Saison-Rückblick', () => {
     expect(SeasonRecap.topSevenM([p('Emma Beispiel', 5), p('Fiona Muster', 5)])).toBeNull()
     expect(SeasonRecap.topSevenM([p('Emma Beispiel', 0)])).toBeNull()
   })
-  test('Text mit eigenen Zeilen', () => {
-    expect(SeasonRecap.text('Hinrunde', SeasonRecap.lines(s).slice(0, 2), 'Radler: viele\n\n')).toBe('Hinrunde\n\nSpiele: 3\nSiege: 1\nRadler: viele')
+  test('Text mit Überschrift', () => {
+    expect(SeasonRecap.text('Hinrunde', SeasonRecap.lines(s).slice(0, 2))).toBe('Hinrunde\n\nSpiele: 3\nSiege: 1')
   })
 })
