@@ -62,7 +62,7 @@ export class TeamSeasonAnalyzer {
     }
     s.players = [...players.values()].sort((a, b) => b.goals - a.goals || a.name.localeCompare(b.name, 'de'))
     TeamSeasonAnalyzer.addRecent(s.players, rows)
-    s.more = TeamSeasonAnalyzer.extras(rows)
+    s.more = { ...TeamSeasonAnalyzer.extras(rows), spectators: this.spectators(rows) }
     return s
   }
 
@@ -72,6 +72,11 @@ export class TeamSeasonAnalyzer {
     for (const p of players) {
       p.recent = last.map((r) => r.analysis![r.side].players.find((x) => x.key === p.key)?.goals ?? null)
     }
+  }
+
+  private spectators(rows: TeamGameRow[]) {
+    const counts = rows.map((r) => (r.game.reportId ? this.reports.get(r.game.reportId)?.spectators : null)).filter((n) => n != null)
+    return { total: counts.reduce((a, n) => a + n, 0), games: counts.length }
   }
 
   private static count(rec: Record3, r: TeamGameRow) {
@@ -96,6 +101,7 @@ export class TeamSeasonAnalyzer {
       droughtMax: null,
       runsFor: 0,
       runsAgainst: 0,
+      bestRun: null,
       penaltySegments: zero6(),
       penaltySegmentsAgainst: zero6(),
       scorersAvg: null,
@@ -130,6 +136,7 @@ export class TeamSeasonAnalyzer {
       if (a.firstGoal) TeamSeasonAnalyzer.count(a.firstGoal === r.side ? x.scoredFirst : x.concededFirst, r)
       if ((own.bestRun?.goals ?? 0) >= 4) x.runsFor++
       if ((opp.bestRun?.goals ?? 0) >= 4) x.runsAgainst++
+      if (own.bestRun && own.bestRun.goals > (x.bestRun?.goals ?? 0)) x.bestRun = { ...own.bestRun, opponent: r.opponent, date: r.game.date }
       const d = own.longestDrought
       if (d) {
         droughtSum += d.seconds

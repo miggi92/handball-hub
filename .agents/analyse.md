@@ -37,6 +37,16 @@ Tore je Position aus den Spielerinfos des Trainers; ohne Info → „Position un
   7m-Quote, 2 Min, Überzahl-Toren, Gegentoren in den letzten 10 Minuten; `extremes()` = oberes/unteres Viertel.
 - Tests: `tests/stats.test.ts`.
 
+## Saison-Rückblick für Social Media (`SeasonRecap`, `SeasonTravel`)
+- `SeasonRecap.lines()`: Textzeilen aus `TeamSeason`; Karten, Strafen und 7m nur, wenn es Spielberichte gibt.
+  „Gehaltene 7-Meter“ = alle 7m-Fehlwürfe des Gegners (der Bericht trennt nicht zwischen gehalten, Pfosten, daneben).
+  „Blaue/rote Karten“ = Disqualifikationen (der Parser unterscheidet blau und rot nicht).
+- `SeasonTravel`: Auswärtsspiele × 2 (hin und zurück, ein Fahrzeug) ab der wählbaren Heimhalle (Vorgabe: häufigste).
+  Strecke (`TravelDistance`) = Luftlinie zwischen PLZ-Mittelpunkten × 1,3 – eine Schätzung, kein Routendienst.
+- PLZ-Tabelle `shared/geo/plz.json`: aus https://github.com/WZBSocialScienceCenter/plz_geocoord (WZB, Apache-2.0),
+  auf 3 Nachkommastellen gerundet. Nur per `import()` laden (`useSeasonTravel`), nicht über `shared/index.ts`.
+- Tests: `tests/recap.test.ts`.
+
 ## Ideen für mehr
 Heim/Auswärts-Splits pro Spieler, Tore nach Spielstand (führend/zurückliegend).
 

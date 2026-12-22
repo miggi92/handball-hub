@@ -10,6 +10,7 @@ const tabs = computed(() => [
   { label: 'Spiele', to: `${base.value}/spiele`, icon: 'i-lucide-calendar' },
   { label: 'Kader', to: `${base.value}/kader`, icon: 'i-lucide-users' },
   { label: 'Gegner', to: `${base.value}/gegner`, icon: 'i-lucide-scan-search' },
+  { label: 'Rückblick', to: `${base.value}/rueckblick`, icon: 'i-lucide-megaphone' },
   { label: 'Festspielen', to: `${base.value}/festspielen`, icon: 'i-lucide-lock' },
 ])
 // Detailseiten (Spiel, einzelner Gegner) zeigen einen Zurück-Pfeil statt der Reiter

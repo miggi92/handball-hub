@@ -107,6 +107,10 @@ export interface SeasonExtras {
   /** Spiele mit einem Lauf von mindestens 4 Toren am Stück (für / gegen uns) */
   runsFor: number
   runsAgainst: number
+  /** meiste eigene Tore am Stück in einem Spiel */
+  bestRun?: (Run & { opponent: string; date: string }) | null
+  /** Zuschauer laut Spielberichten (nur Spiele mit Angabe) */
+  spectators?: { total: number; games: number }
   /** Zeitstrafen je 10-Minuten-Abschnitt (eigene / Gegner) */
   penaltySegments: number[]
   penaltySegmentsAgainst: number[]
