@@ -9,7 +9,7 @@ In Hallen ist das Netz oft schlecht. Ziel: App startet ohne Netz, zeigt den zule
      Build-Hook `nitro:build:public-assets` (nuxt.config.ts) nach `/sw-assets.json`; nach dem Start schickt
      `plugins/offline.client.ts` dem SW `{type:'precache'}` → fehlende Dateien laden, alte Versionen entfernen.
    - Navigation: Netz zuerst, nach 5 s bzw. ohne Netz die gespeicherte Shell.
-   - `/api/h4a/*`, `/api/festspielen`, `/api/shot-charts/status`: Netz zuerst, Fallback letzter Stand (5 s).
+   - `/api/h4a/*`, `/api/festspielen*`, `/api/shot-charts/status`: Netz zuerst, Fallback letzter Stand (5 s).
      `/api/h4a/report/*` (Spielberichte ändern sich nicht): Cache zuerst. Liveticker (`/ticker`, `/live`): nur Netz.
    - Fremde Hosts (Supabase) fasst der SW nicht an – das macht Ebene 2.
 2. **`OfflineTrainerRepository`** (umhüllt `SupabaseTrainerRepository`, siehe `useTrainerRepo`)

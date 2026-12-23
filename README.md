@@ -12,7 +12,7 @@ automatisch aus den Spielplänen und Spielberichten von [handball4all](https://w
 - **Spielanalyse** abgeschlossener Spiele: automatische Bewertung, Spielverlauf, Läufe, Auszeit-Wirkung,
   Vergleich, Spieler beider Mannschaften, eigene Bewertung + Notizen
 - **Spielerinfos** für eigene und gegnerische Spieler: Position(en), Jahrgang, U21, Jugend, Wurfhand, Notizen
-- **Festspielen**: Festspiel-Status aller Spielerinnen (Regeln + Daten aus dem Festspielen-Projekt, U21 berücksichtigt)
+- **Festspielen**: Festspiel-Status aller Spieler/innen, getrennt nach Männern und Frauen (Regeln aus dem Festspielen-Projekt, U21 berücksichtigt)
 
 ## Technik
 

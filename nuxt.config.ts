@@ -13,7 +13,7 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
-    festspielenDataUrl: 'https://miggi92.github.io/Festspielen/data/data.json',
+    festspielenDataUrl: 'https://miggi92.github.io/Festspielen/data', // Ordner mit index.json und d-<bezirk>.json
     // Push-Benachrichtigungen (siehe .agents/benachrichtigungen.md); Schlüssel: npx web-push generate-vapid-keys
     vapidPrivateKey: '', // NUXT_VAPID_PRIVATE_KEY
     vapidSubject: 'mailto:admin@example.com', // NUXT_VAPID_SUBJECT (Kontakt für Push-Dienste)

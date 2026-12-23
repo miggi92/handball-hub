@@ -1,16 +1,26 @@
 <script setup lang="ts">
-// Festspiel-Status aller Spielerinnen eines Vereins (Regeln + Daten aus dem Festspielen-Projekt).
-// U21-Spielerinnen (Spielerinfo) spielen sich nicht fest – das wird hier zusätzlich berücksichtigt.
-import { computeClub, youthIndex, type FestspielenPlayer } from '#shared/festspielen.js'
+// Festspiel-Status aller Spieler/innen eines Vereins, getrennt nach Männern und Frauen (Regeln aus dem Festspielen-Projekt).
+// U21 (Spielerinfo) spielt sich nicht fest – das wird hier zusätzlich berücksichtigt.
+import { ClubFestspielen, type FestspielenGame, type Gender } from '#shared'
+import type { FestspielenPlayer } from '#shared/festspielen.js'
 
-const props = defineProps<{ club: string; highlight?: string }>()
-const { data, status, error } = useFetch<any>('/api/festspielen', { key: 'festspielen', server: false })
-const youth = computed(() => (data.value ? youthIndex(data.value.games) : new Map()))
-const clubs = computed<string[]>(() => data.value?.clubs ?? [])
+const props = defineProps<{ club: string; og: number; gender: Gender; highlight?: string }>()
 const selected = ref(props.club)
 watch(() => props.club, (c) => (selected.value = c))
-const known = computed(() => clubs.value.includes(selected.value))
-const result = computed(() => (data.value && known.value ? computeClub(data.value.games, selected.value, today(), youth.value) : null))
+const { data: clubList } = useFetch<string[]>('/api/festspielen/vereine', { query: { gender: props.gender }, server: false, default: () => [] })
+const clubs = computed(() => (clubList.value.includes(props.club) ? clubList.value : [props.club, ...clubList.value]))
+const { data, status, error } = useFetch<{ updatedAt: string; games: FestspielenGame[] }>('/api/festspielen', {
+  query: computed(() => ({ og: props.og, club: selected.value, gender: props.gender })),
+  server: false,
+})
+const words = computed(() =>
+  props.gender === 'm'
+    ? { title: 'Männer', scope: 'Männer, männliche A- und B-Jugend' }
+    : { title: 'Frauen', scope: 'Frauen, weibliche A- und B-Jugend' },
+)
+const result = computed(() => (data.value ? ClubFestspielen.compute(data.value.games, selected.value, props.gender, today()) : null))
+const known = computed(() => !!result.value?.teams.length)
+const missing = computed(() => (result.value?.teams ?? []).reduce((n, t) => n + t.missing, 0))
 
 const { metaFor } = usePlayers(() => [selected.value])
 const meta = computed(() => metaFor(selected.value))
@@ -49,23 +59,37 @@ const open = ref<string | null>(null)
 
 <template>
   <div class="space-y-3">
-    <USkeleton v-if="status === 'pending'" class="h-40 w-full rounded-2xl" />
+    <div class="flex items-center gap-2">
+      <UBadge color="primary" variant="soft" class="shrink-0">{{ words.title }}</UBadge>
+      <USelectMenu v-model="selected" :items="clubs" class="min-w-0 flex-1" :search-input="{ placeholder: 'Verein suchen …', autofocus: false }" />
+    </div>
+    <template v-if="status === 'pending'">
+      <USkeleton class="h-40 w-full rounded-2xl" />
+      <p v-if="gender === 'm'" class="text-center text-xs text-(--ui-text-muted)">Spielberichte werden ausgewertet – beim ersten Mal dauert das bis zu 30 Sekunden.</p>
+    </template>
     <UAlert v-else-if="error" color="error" title="Festspielen-Daten nicht erreichbar" :description="error.message" />
     <template v-else-if="data">
-      <USelectMenu v-model="selected" :items="clubs" class="w-full" :search-input="{ placeholder: 'Verein suchen …', autofocus: false }" />
       <UAlert
         v-if="!known"
         color="warning"
         icon="i-lucide-info"
-        :title="`${selected} ist nicht in den Festspielen-Daten`"
-        :description="`Erfasst sind Frauen- und wA/wB-Mannschaften aus ${data.district}. Wähle oben einen Verein.`"
+        :title="`Keine ${words.title}-Mannschaft von ${selected} gefunden`"
+        :description="`Ausgewertet werden ${words.scope}. Wähle oben einen anderen Verein.`"
       />
-      <template v-if="result">
+      <template v-else-if="result">
         <div class="grid grid-cols-3 gap-2">
           <StatTile label="Festgespielt" :value="counts.fest" icon="i-lucide-lock" />
           <StatTile label="Frei" :value="counts.frei" icon="i-lucide-lock-open" />
           <StatTile label="Verstöße" :value="counts.verstoss" icon="i-lucide-triangle-alert" />
         </div>
+        <UAlert
+          v-if="missing"
+          color="warning"
+          variant="soft"
+          icon="i-lucide-file-question"
+          :title="missing === 1 ? '1 Spiel ohne Spielbericht' : `${missing} Spiele ohne Spielbericht`"
+          description="Diese Spiele fehlen in der Berechnung – der Status kann abweichen."
+        />
         <UTabs v-model="filter" :items="filterItems" :content="false" size="xs" variant="link" class="w-full" />
         <UInput v-model="search" icon="i-lucide-search" placeholder="Name oder Nummer" class="w-full" />
         <SectionCard>
@@ -105,7 +129,7 @@ const open = ref<string | null>(null)
             </li>
           </ul>
         </SectionCard>
-        <p class="text-xs text-(--ui-text-muted)">Datenstand {{ new Date(data.updatedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) }} · Regeln aus dem Festspielen-Projekt</p>
+        <p class="text-xs text-(--ui-text-muted)">{{ words.scope }} · Datenstand {{ new Date(data.updatedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) }} · Regeln aus dem Festspielen-Projekt</p>
       </template>
     </template>
   </div>
