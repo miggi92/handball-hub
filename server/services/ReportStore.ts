@@ -25,6 +25,7 @@ export class ReportStore {
 
   /** Viele Berichte mit begrenzter Parallelität (schont handball4all). Fehler werden übersprungen. */
   async getMany(items: { sGID: string; labels: TeamLabels }[], concurrency = 4) {
+    await this.preload(items.map((i) => i.sGID))
     const out = new Map<string, ParsedReport>()
     const queue = [...items]
     const worker = async () => {
@@ -39,6 +40,19 @@ export class ReportStore {
     }
     await Promise.all(Array.from({ length: concurrency }, worker))
     return out
+  }
+
+  /** Gespeicherte Berichte gesammelt lesen statt einzeln (eine Abfrage je 50 Berichte) */
+  private async preload(sGIDs: string[]) {
+    if (!this.db) return
+    const missing = [...new Set(sGIDs)].filter((id) => !ReportStore.memory.has(id))
+    const chunks = Array.from({ length: Math.ceil(missing.length / 50) }, (_, i) => missing.slice(i * 50, (i + 1) * 50))
+    await Promise.all(
+      chunks.map(async (ids) => {
+        const { data } = await this.db!.from('h4a_reports').select('sgid, data').in('sgid', ids).eq('parser_version', ReportStore.PARSER_VERSION)
+        for (const row of data ?? []) ReportStore.memory.set(String(row.sgid), row.data as ParsedReport)
+      }),
+    )
   }
 
   private async fromDb(sGID: string) {

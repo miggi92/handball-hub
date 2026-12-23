@@ -9,16 +9,37 @@ const selected = ref(props.club)
 watch(() => props.club, (c) => (selected.value = c))
 const { data: clubList } = useFetch<string[]>('/api/festspielen/vereine', { query: { gender: props.gender }, server: false, default: () => [] })
 const clubs = computed(() => (clubList.value.includes(props.club) ? clubList.value : [props.club, ...clubList.value]))
-const { data, status, error } = useFetch<{ updatedAt: string; games: FestspielenGame[] }>('/api/festspielen', {
-  query: computed(() => ({ og: props.og, club: selected.value, gender: props.gender })),
-  server: false,
-})
+interface FestspielenResponse {
+  updatedAt: string
+  games: FestspielenGame[]
+  stale: boolean
+}
+const query = computed(() => ({ og: props.og, club: selected.value, gender: props.gender }))
+const { data, status, error } = useFetch<FestspielenResponse>('/api/festspielen', { query, server: false })
+// Alter Stand wird sofort gezeigt und im Hintergrund durch den neuen ersetzt
+const refreshing = ref(false)
+const refreshFailed = ref(false)
+watch(
+  data,
+  async (d) => {
+    refreshing.value = refreshFailed.value = false
+    if (!d?.stale) return
+    refreshing.value = true
+    const fresh = await $fetch<FestspielenResponse>('/api/festspielen', { query: { ...query.value, fresh: 1 } }).catch(() => null)
+    if (data.value !== d) return // inzwischen anderer Verein
+    refreshing.value = false
+    if (fresh) data.value = fresh
+    else refreshFailed.value = true
+  },
+  { immediate: true },
+)
 const words = computed(() =>
   props.gender === 'm'
     ? { title: 'Männer', scope: 'Männer, männliche A- und B-Jugend' }
     : { title: 'Frauen', scope: 'Frauen, weibliche A- und B-Jugend' },
 )
 const result = computed(() => (data.value ? ClubFestspielen.compute(data.value.games, selected.value, props.gender, today()) : null))
+const stand = computed(() => (data.value ? new Date(data.value.updatedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : ''))
 const known = computed(() => !!result.value?.teams.length)
 const missing = computed(() => (result.value?.teams ?? []).reduce((n, t) => n + t.missing, 0))
 
@@ -77,6 +98,10 @@ const open = ref<string | null>(null)
         :description="`Ausgewertet werden ${words.scope}. Wähle oben einen anderen Verein.`"
       />
       <template v-else-if="result">
+        <p v-if="refreshing" class="flex items-center gap-1.5 text-xs text-(--ui-text-muted)">
+          <UIcon name="i-lucide-loader-circle" class="size-3.5 animate-spin" />Stand vom {{ stand }} – wird aktualisiert …
+        </p>
+        <p v-else-if="refreshFailed" class="text-xs text-warning">Stand vom {{ stand }} – Aktualisieren hat nicht geklappt.</p>
         <div class="grid grid-cols-3 gap-2">
           <StatTile label="Festgespielt" :value="counts.fest" icon="i-lucide-lock" />
           <StatTile label="Frei" :value="counts.frei" icon="i-lucide-lock-open" />
@@ -129,7 +154,7 @@ const open = ref<string | null>(null)
             </li>
           </ul>
         </SectionCard>
-        <p class="text-xs text-(--ui-text-muted)">{{ words.scope }} · Datenstand {{ new Date(data.updatedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) }} · Regeln aus dem Festspielen-Projekt</p>
+        <p class="text-xs text-(--ui-text-muted)">{{ words.scope }} · Datenstand {{ stand }} · Regeln aus dem Festspielen-Projekt</p>
       </template>
     </template>
   </div>

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { ClubFestspielen, LeagueClass, type FestspielenCategory, type FestspielenGame, type League, type LeagueInfo, type ParsedReport } from '../shared'
+import { FestspielenStore } from '../server/services/FestspielenStore'
 import { FestspielenSource, type FestspielenIndex } from '../server/services/FestspielenSource'
 
 let nr = 0
@@ -80,8 +81,51 @@ describe('FestspielenSource', () => {
     const broken = { ...h4a([]), league: async () => Promise.reject(new Error('HTTP 500')) }
     await expect(new FestspielenSource('/x').men(index, 216, 'TV Muster', broken)).rejects.toThrow('HTTP 500')
   })
+  test('Erneuern lädt nur die Ligen des Vereins, nach einem Tag wieder alle', async () => {
+    const src = new FestspielenSource('/x')
+    const loaded: number[] = []
+    const api = h4a(loaded)
+    api.league = async (og, id) => (id === 4 ? (loaded.push(4), { games: [] } as unknown as League) : h4a(loaded).league(og, id))
+    const first = await src.men(index, 216, 'TV Muster', api)
+    expect(first.leagues!.ids).toEqual([{ id: 1, cat: 'M' }])
+    loaded.length = 0
+    const second = await src.men(index, 216, 'TV Muster', api, first)
+    expect(loaded).toEqual([1])
+    expect(second.games).toEqual(first.games)
+    expect(second.leagues!.scannedAt).toBe(first.leagues!.scannedAt)
+    loaded.length = 0
+    await src.men(index, 216, 'TV Muster', api, { ...first, leagues: { ...first.leagues!, scannedAt: '2026-01-01T00:00:00Z' } })
+    expect(loaded.sort()).toEqual([1, 4])
+  })
   test('Vereinsliste je Klasse', () => {
     expect(FestspielenSource.clubs(index, 'w')).toEqual(['TV Muster'])
     expect(FestspielenSource.clubs(index, 'm')).toEqual(['TV Muster', 'TV Nurmänner'])
+  })
+})
+
+describe('FestspielenStore', () => {
+  const fakeDb = () => {
+    const rows = new Map<string, unknown>()
+    const reads: string[] = []
+    const from = () => ({
+      select: () => ({ eq: (_c: string, key: string) => ({ maybeSingle: async () => (reads.push(key), { data: rows.has(key) ? { data: rows.get(key) } : null }) }) }),
+      upsert: async (r: { key: string; data: unknown }) => (rows.set(r.key, r.data), { error: null }),
+    })
+    return { rows, reads, db: { from } as never }
+  }
+  test('frischer Stand aus dem Speicher, alter wird mit der Datenbank abgeglichen', async () => {
+    const { rows, reads, db } = fakeDb()
+    const store = new FestspielenStore(db)
+    const at = (min: number) => ({ updatedAt: new Date(Date.now() - min * 60_000).toISOString(), games: [] })
+    expect(await store.get('a')).toBeNull()
+    await store.save('a', at(1))
+    reads.length = 0
+    expect(FestspielenStore.isStale((await store.get('a'))!)).toBe(false)
+    expect(reads).toEqual([])
+    await store.save('a', at(120))
+    expect(FestspielenStore.isStale((await store.get('a'))!)).toBe(true)
+    const newer = at(2)
+    rows.set('a', newer) // andere Server-Instanz hat erneuert
+    expect(await store.get('a')).toEqual(newer)
   })
 })

@@ -57,6 +57,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/_nuxt/')) return event.respondWith(cacheFirst(req, APP))
   if (url.pathname !== '/' && SHELL.includes(url.pathname)) return event.respondWith(networkFirst(req, APP)) // Icons, Manifest
   if (/^\/api\/h4a\/(ticker\/|league\/[^/]+\/live)/.test(url.pathname)) return // live: nur Netz
+  if (url.pathname === '/api/festspielen' && url.searchParams.has('fresh')) return // Erneuern: nur Netz
   if (url.pathname.startsWith('/api/h4a/report/')) return event.respondWith(cacheFirst(req, DATA)) // Spielberichte ändern sich nicht
   if (url.pathname.startsWith('/api/h4a/') || url.pathname.startsWith('/api/festspielen') || url.pathname === '/api/shot-charts/status')
     return event.respondWith(networkFirst(req, DATA))
