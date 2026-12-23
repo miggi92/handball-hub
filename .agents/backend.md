@@ -10,7 +10,7 @@
 | `GET /api/h4a/league/:id/live?og=216` | laufende Spiele mit Ticker-Token | 30 s |
 | `GET /api/h4a/ticker/:token` | h4a-Liveticker (`LiveTicker`) | 10 s |
 | `GET /api/h4a/report/:sgid?home=&guest=` | geparster Spielbericht (`ParsedReport`) | dauerhaft (ReportStore) |
-| `GET /api/festspielen?og=&club=&gender=m\|w` | Spiele + Kader eines Vereins für den Festspiel-Status, siehe `festspielen.md` | 10 min, SWR |
+| `GET /api/festspielen?og=&club=&gender=m\|w` | Spiele + Kader eines Vereins für den Festspiel-Status, siehe `festspielen.md`; `&fresh=1` wartet auf neuen Stand | Männer dauerhaft (FestspielenStore), Frauen 10 min |
 | `GET /api/festspielen/vereine?gender=m\|w` | Vereine für die Auswahl | 30 min, SWR |
 | `GET/POST /api/cron/notify` | Push-Job (Bearer `CRON_SECRET`), siehe `benachrichtigungen.md` | – |
 | `POST /api/push/test` | Testnachricht an eigene Geräte (Login nötig) | – |
@@ -26,6 +26,7 @@
 
 ## Klassen
 - `H4aClient` – kennt URLs, Retries (3×, Backoff), wandelt via `LeagueMapper` / `ReportParser`.
+- `FestspielenStore` – Speicher → `festspielen_cache`; ohne Tabelle/Secret Key nur Speicher.
 - `ReportStore` – `get(sGID, labels)` / `getMany(items, concurrency)`; Reihenfolge Speicher → `h4a_reports` → h4a.
   Schreibt nur mit Secret Key (`NUXT_SUPABASE_SECRET_KEY`), sonst nur Speicher-Cache.
 - `PushSender` (web-push/VAPID) und `NotificationJob` (Änderungserkennung + Versand) – siehe `benachrichtigungen.md`.
@@ -33,7 +34,7 @@
 ## Supabase-Schema (`supabase/migrations/`)
 Produktiv-Projekt: `trainerbank` (Ref `axxdmeuqjmkupmymrdvs`, Region eu-central-1, Organisation MGM12, Free-Tarif).
 Migrationen `init`, `game_notes_owner_index`, `push`, `shot_charts`, `shot_entries`, `team_sharing`, `team_sharing_private_helpers`, `ai_summaries` und `teams_select_owner` sind dort eingespielt; Security-Advisor: nur der erwartete
-Hinweis „RLS ohne Policy“ für `league_snapshots` (Absicht: nur der Server mit Secret Key) und „security definer
+Hinweis „RLS ohne Policy“ für `league_snapshots` und `festspielen_cache` (Absicht: nur der Server mit Secret Key) und „security definer
 aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen Link-Token).
 
 | Tabelle | Inhalt | RLS |
@@ -47,6 +48,7 @@ aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen 
 | `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
 | `shot_charts` | Wurfbilder je `(team_id, opponent)`: optional Foto (`storage_path`, Bildmaße), `shots` (jsonb, digitale Würfe), `game_id`/`taken_on`, `notes` | lesen/anlegen: alle Mitglieder; ändern/löschen: eigene, Eigentümer + Co alle |
 | `ai_summaries` | KI-Zusammenfassungen je `(team_id, kind, subject)`: `kind` `game` (subject = gID) oder `opponent` (subject = Kurzname), `content` (jsonb, `AiSummary`) | Eigentümer + Co-Trainer:innen (enthält Inhalte aus Notizen) |
+| `festspielen_cache` | ermittelte Festspiel-Daten je Verein (Männer), `key` = `m-<og>-<verein>` | keine Policy → nur Secret Key |
 | `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
 
 Storage: privater Bucket `shot-charts` (max. 5 MB, JPEG/PNG/WebP), Pfad `<uploader>/<id>.jpg`; Hochladen nur in den

@@ -10,7 +10,10 @@
   `d-<bezirk>.json` (Spiele mit Kadern; alle 3 h von der Festspielen-Action aktualisiert). Die frühere `data.json` gibt es
   nicht mehr. Lokal kann `NUXT_FESTSPIELEN_DATA_URL` auf `../Festspielen/public/data` zeigen.
 - Daten Männer: enthält das Festspielen-Projekt nicht. `FestspielenSource.men` lädt die M-/mA-/mB-Ligen des Verbands und der
-  Bezirke des Vereins (aus `clubDistricts`) und die Berichte der eigenen Spiele über `ReportStore`. Erster Abruf ~20 s.
+  Bezirke des Vereins (aus `clubDistricts`) und die Berichte der eigenen Spiele über `ReportStore`.
+  Erster Abruf eines Vereins ~20 s, danach sofort: `FestspielenStore` hält das Ergebnis dauerhaft in `festspielen_cache`.
+  Älter als 30 min → Antwort mit `stale: true`, die App zeigt den Stand sofort und holt mit `fresh=1` den neuen (~2 s: nur die
+  Ligen, in denen der Verein spielt; einmal am Tag werden wieder alle durchsucht).
   Fällt eine Liga aus, gibt es einen Fehler statt eines falschen Status; fehlende Berichte zeigt die UI als Hinweis.
 - Die Regeldatei kennt nur `F/wA/wB`. `ClubFestspielen` bildet die männlichen Klassen darauf ab und schreibt die Texte um –
   so bleibt die Kopie unverändert.
