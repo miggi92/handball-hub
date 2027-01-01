@@ -1,22 +1,36 @@
 <script setup lang="ts">
 // Taktiktafel: Spielzug ansehen, abspielen und (Trainer:in) bearbeiten. Speichern übernimmt die Seite (update).
-import { PlayAdvisor, PlayFormations, PlayNarrator, PlaySteps, type BallSpot, type CourtPoint, type PieceId, type PlayAction, type PlayStep } from '#shared'
+import { PlayAdvisor, PlayFormations, PlayNarrator, PlaySides, PlaySteps, type BallSpot, type CourtPoint, type PieceId, type PlayAction, type PlaySide, type PlayStep } from '#shared'
 import type { PlayRecord } from '~/repositories/TrainerRepository'
 
 const props = defineProps<{ play: PlayRecord; editable: boolean }>()
 const emit = defineEmits<{ update: [play: PlayRecord] }>()
 const toast = useToast()
 
-const steps = shallowRef<PlayStep[]>(props.play.steps)
+// Angelegt ist eine Seite (base); die andere ist gespiegelt oder hat ausnahmsweise eine eigene Version (own)
+const base = shallowRef<PlayStep[]>(props.play.steps)
+const own = shallowRef(props.play.otherSteps)
+const other = ref(false)
+const steps = computed(() => PlaySides.view({ steps: base.value, otherSteps: own.value }, other.value))
+const baseSide = computed(() => PlaySides.of(base.value))
+const side = computed<PlaySide>(() => (other.value === (baseSide.value === 'links') ? 'rechts' : 'links'))
 const name = ref(props.play.name ?? '')
 // Bearbeiten geht beim letzten Schritt weiter, Ansehen beginnt vorn
 const at = ref(props.editable ? steps.value.length - 1 : 0)
 const selected = ref<PieceId | null>(null)
-const past = shallowRef<{ steps: PlayStep[]; at: number }[]>([])
+const past = shallowRef<{ base: PlayStep[]; own: PlayStep[] | null | undefined; other: boolean; at: number }[]>([])
 const { playing, progress, slow, start, stop } = usePlayPlayer(() => steps.value.length, at)
 
 const step = computed(() => steps.value[at.value]!)
 const prev = computed(() => (at.value ? steps.value[at.value - 1]! : null))
+/** Name auf der angezeigten Seite: „Jugo links“ heißt gespiegelt „Jugo rechts“ */
+const shownName = computed({
+  get: () => (other.value ? PlaySides.text(name.value) : name.value),
+  set: (n: string) => {
+    name.value = other.value ? PlaySides.text(n) : n
+    save()
+  },
+})
 const autoName = computed(() => PlayNarrator.name(steps.value, props.play.defense))
 const autoNote = computed(() => PlayNarrator.auto(steps.value, at.value))
 const caption = computed(() => PlayNarrator.step(steps.value, at.value) || 'Spieler antippen und auswählen, was passiert')
@@ -34,13 +48,16 @@ const numbered = computed(() => {
 })
 
 function save() {
-  emit('update', { ...props.play, name: name.value.trim() || null, steps: steps.value })
+  emit('update', { ...props.play, name: name.value.trim() || null, steps: base.value, otherSteps: own.value })
 }
 function remember() {
-  past.value = [...past.value.slice(-59), { steps: steps.value, at: at.value }]
+  past.value = [...past.value.slice(-59), { base: base.value, own: own.value, other: other.value, at: at.value }]
 }
 function change(next: PlayStep[], to = at.value) {
-  steps.value = next
+  // ohne eigene Version gilt jede Änderung für beide Seiten, egal welche gerade zu sehen ist
+  if (!other.value) base.value = next
+  else if (own.value) own.value = next
+  else base.value = PlaySides.mirror(next)
   at.value = to
   save()
 }
@@ -50,7 +67,12 @@ function undo() {
   if (!last) return
   past.value = past.value.slice(0, -1)
   selected.value = null
-  change(last.steps, last.at)
+  base.value = last.base
+  // null statt leer: eine schon gespeicherte eigene Version muss wieder weg
+  own.value = last.own ?? (own.value ? null : last.own)
+  other.value = last.other
+  at.value = last.at
+  save()
 }
 function blocked() {
   toast.add({ title: step.value.b === 'tor' ? 'Der Ball ist schon im Tor' : 'Mehr Schritte gehen nicht', color: 'warning' })
@@ -95,6 +117,34 @@ function show(i: number) {
   stop()
   at.value = i
 }
+function showSide(s: PlaySide) {
+  if (s === side.value) return
+  stop()
+  selected.value = null
+  other.value = !other.value
+  at.value = Math.min(at.value, steps.value.length - 1)
+}
+/** Eigene Version für die andere Seite anlegen bzw. wieder verwerfen */
+function split() {
+  stop()
+  remember()
+  own.value = PlaySides.mirror(base.value)
+  if (!other.value) {
+    other.value = true
+    selected.value = null
+  }
+  save()
+}
+function join() {
+  const text = other.value ? side.value : side.value === 'links' ? 'rechts' : 'links'
+  if (!confirm(`Die eigene Version für ${text} verwerfen und wieder spiegeln?`)) return
+  stop()
+  remember()
+  selected.value = null
+  own.value = null
+  at.value = Math.min(at.value, steps.value.length - 1)
+  save()
+}
 function toggle() {
   selected.value = null
   if (playing.value) stop()
@@ -108,6 +158,12 @@ const noteText = computed({
 
 <template>
   <div class="space-y-3">
+    <div class="flex items-start justify-between gap-3">
+      <h1 class="min-w-0 text-lg font-semibold">{{ shownName.trim() || autoName }}</h1>
+      <div class="flex shrink-0 gap-1" role="group" aria-label="Seite">
+        <UButton v-for="s in (['links', 'rechts'] as const)" :key="s" color="neutral" :variant="side === s ? 'solid' : 'soft'" :aria-pressed="side === s" :data-side="s" @click="showSide(s)">{{ s === 'links' ? 'Links' : 'Rechts' }}</UButton>
+      </div>
+    </div>
     <div class="-mx-3 sm:mx-0 sm:overflow-hidden sm:rounded-2xl">
       <PlayCourt
         :step="step"
@@ -153,9 +209,16 @@ const noteText = computed({
         <UButton class="flex-1 justify-center" color="neutral" variant="soft" size="lg" icon="i-lucide-undo-2" :disabled="!past.length" @click="undo">Rückgängig</UButton>
         <UButton class="flex-1 justify-center" color="neutral" variant="soft" size="lg" icon="i-lucide-trash-2" :disabled="!at" @click="removeStep">Schritt löschen</UButton>
       </div>
+      <SectionCard title="Links und rechts">
+        <p class="text-sm text-(--ui-text-muted)">
+          {{ own ? 'Beide Seiten haben eine eigene Version. Änderungen gelten nur für die Seite, die du gerade siehst.' : 'Die andere Seite ist automatisch gespiegelt. Änderungen gelten für beide Seiten.' }}
+        </p>
+        <UButton v-if="own" class="mt-3" color="neutral" variant="soft" icon="i-lucide-flip-horizontal-2" data-join @click="join">Wieder spiegeln</UButton>
+        <UButton v-else class="mt-3" color="neutral" variant="soft" icon="i-lucide-split" data-split @click="split">{{ baseSide === 'links' ? 'Rechts' : 'Links' }} anders spielen</UButton>
+      </SectionCard>
       <SectionCard title="Bezeichnungen" description="Entstehen automatisch. Eigener Text ersetzt sie, leer heißt wieder automatisch.">
         <div class="space-y-3">
-          <UFormField label="Name des Spielzugs"><UInput v-model="name" :placeholder="autoName" maxlength="60" size="lg" class="w-full" @update:model-value="save" /></UFormField>
+          <UFormField label="Name des Spielzugs"><UInput v-model="shownName" :placeholder="autoName" maxlength="60" size="lg" class="w-full" /></UFormField>
           <UFormField :label="at ? `Ansage zu Schritt ${at}` : 'Ansage zum Start'"><UInput v-model="noteText" :placeholder="autoNote" maxlength="120" size="lg" class="w-full" /></UFormField>
         </div>
       </SectionCard>

@@ -6,7 +6,7 @@ export function usePlays(teamId: string) {
   const repo = useTrainerRepo()
   const { data: plays, status, error, refresh } = useAsyncData(`plays-${teamId}`, () => repo.listPlays(teamId), { default: () => [] as PlayRecord[] })
 
-  async function add(play: { name: string | null; defense: Defense; steps: PlayStep[] }) {
+  async function add(play: { name: string | null; defense: Defense; steps: PlayStep[]; otherSteps?: PlayStep[] | null }) {
     const record: PlayRecord = { ...play, id: crypto.randomUUID(), teamId, createdAt: new Date().toISOString() }
     await repo.addPlay(record)
     plays.value = [...plays.value, record]

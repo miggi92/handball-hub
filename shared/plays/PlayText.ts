@@ -6,26 +6,31 @@ import type { BallSpot, CourtPoint, Defense, PieceId, PlayStep } from './types'
 export class PlayText {
   static readonly PREFIX = 'TRAINERBANK-SPIELZUG'
 
-  static write(play: { name: string; steps: PlayStep[] }) {
-    return `${PlayText.PREFIX} ${JSON.stringify({ name: play.name, steps: play.steps })}`
+  static write(play: { name: string; steps: PlayStep[]; otherSteps?: PlayStep[] | null }) {
+    return `${PlayText.PREFIX} ${JSON.stringify({ name: play.name, steps: play.steps, ...(play.otherSteps ? { other: play.otherSteps } : {}) })}`
   }
 
-  static read(text: string): { name: string | null; defense: Defense; steps: PlayStep[] } {
+  static read(text: string): { name: string | null; defense: Defense; steps: PlayStep[]; otherSteps?: PlayStep[] } {
     const start = text.indexOf('{')
     const end = text.lastIndexOf('}')
-    let raw: { name?: unknown; steps?: unknown }
+    let raw: { name?: unknown; steps?: unknown; other?: unknown }
     try {
       if (!text.includes(PlayText.PREFIX)) throw new Error()
       raw = JSON.parse(text.slice(start, end + 1))
     } catch {
       throw new Error('Das ist kein kopierter Spielzug.')
     }
-    if (!Array.isArray(raw.steps) || !raw.steps.length || raw.steps.length > PlaySteps.MAX) throw new Error('Der Spielzug ist unvollständig.')
-    const steps = raw.steps.map(PlayText.step)
+    const steps = PlayText.list(raw.steps)
+    const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 60) : ''
+    return { name: name || null, defense: PlayFormations.guess(steps[0]!), steps, ...(raw.other ? { otherSteps: PlayText.list(raw.other) } : {}) }
+  }
+
+  private static list(raw: unknown): PlayStep[] {
+    if (!Array.isArray(raw) || !raw.length || raw.length > PlaySteps.MAX) throw new Error('Der Spielzug ist unvollständig.')
+    const steps = raw.map(PlayText.step)
     const ids = Object.keys(steps[0]!.p).sort().join()
     if (steps.some((s) => Object.keys(s.p).sort().join() !== ids)) throw new Error('Der Spielzug ist unvollständig.')
-    const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 60) : ''
-    return { name: name || null, defense: PlayFormations.guess(steps[0]!), steps }
+    return steps
   }
 
   private static step(s: any): PlayStep {

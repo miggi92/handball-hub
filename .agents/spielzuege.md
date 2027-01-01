@@ -20,7 +20,8 @@ Ziel: Ein Spielzug entsteht am Handy durch Antippen. Ansagen, Name und sinnvolle
 | `PlayNarrator` | formuliert Ansage und Name, erkennt den Jugo |
 | `PlayAdvisor` | Aktionen für eine angetippte Figur samt Zielposition (freie Lücken, Mitspieler, Ball) |
 | `PlayPath` | Laufweg gerade oder als Bogen: Punkt unterwegs, Pfeil, Bogen durch einen gezogenen Punkt |
-| `PlayTemplates` | Standardspielzüge zum Übernehmen, für links aufgeschrieben, rechts über `PlaySteps.mirror` |
+| `PlayTemplates` | Standardspielzüge zum Übernehmen, für links aufgeschrieben |
+| `PlaySides` | links/rechts: spiegeln (auch eigene Texte), Seite erkennen, Ansicht wählen |
 | `PlayText` | Kopieren/Einfügen als Text (`TRAINERBANK-SPIELZUG {…}`), prüft Eingefügtes streng |
 
 **Jugo** (auch Leerkreuz, leeres Kreuzen) = A passt zu C, B kreuzt ohne Ball hinter A, C spielt auf B zurück.
@@ -37,6 +38,12 @@ einen Ereignistyp dort, einen Text im `PlayNarrator` und meist einen Vorschlag i
 - `/teams/:id/spielzuege` Liste, `/teams/:id/spielzuege/:playId` Tafel (`PlayEditor`, `PlayCourt`, `usePlayPlayer`).
 - Antippen = auswählen, Vorschlag antippen (Feld oder Knopf) = ausführen, ziehen = freier Laufweg, Ball ziehen = Pass, Tor = Wurf, Punkt auf dem Laufweg ziehen = Bogen.
 - Änderungen speichern sich gebündelt von selbst (1 s, beim Verlassen sofort); auch offline über die Warteschlange.
+
+## Links und rechts
+Ein Spielzug wird einmal angelegt; beim Anschauen schaltet man zwischen links und rechts um, auch Spieler:innen.
+Die andere Seite ist gespiegelt und wird nicht gespeichert, Änderungen gelten für beide Seiten. Nur wenn eine Seite anders
+läuft, bekommt sie über „… anders spielen" eine eigene Version (`otherSteps`, Spalte `other_steps`, Migration
+`20270101150000_plays_other_side.sql`). Fehlt die Spalte, geht alles außer dem Speichern eigener Versionen.
 
 ## Rechte
 Alle Mitglieder sehen die Spielzüge, Trainer:in und Co-Trainer:innen bearbeiten sie (`TeamAccess.editPlays`, RLS in der Tabelle `plays`).

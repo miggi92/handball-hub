@@ -80,19 +80,6 @@ export class PlaySteps {
     return { steps, at }
   }
 
-  /** Spielzug auf die andere Seite spiegeln (RL ↔ RR, LA ↔ RA); eigene Ansagen entfallen, sie nennen die alten Positionen */
-  static mirror(steps: PlayStep[]): PlayStep[] {
-    const other: Record<PieceId, PieceId> = { LA: 'RA', RA: 'LA', RL: 'RR', RR: 'RL' }
-    const flip = ([x, y]: CourtPoint): CourtPoint => [x ? -x : 0, y]
-    const swap = (r: Record<PieceId, CourtPoint>) => Object.fromEntries(Object.entries(r).map(([id, q]) => [other[id] ?? id, flip(q)]))
-    return steps.map((s) => ({
-      p: swap(s.p),
-      ...(s.c ? { c: swap(s.c) } : {}),
-      b: Array.isArray(s.b) ? flip(s.b) : ((other[s.b] ?? s.b) as BallSpot),
-      n: '',
-    }))
-  }
-
   private static carry(steps: PlayStep[], at: number, still: (s: PlayStep) => boolean, change: (s: PlayStep) => PlayStep) {
     let end = at
     while (end < steps.length && still(steps[end]!)) end++

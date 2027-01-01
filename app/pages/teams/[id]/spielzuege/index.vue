@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Spielzüge der Mannschaft: Liste, neuer Spielzug (Abwehr oder Vorlage wählen), kopierten Spielzug einfügen
-import { PlayFormations, PlayNarrator, PlayTemplates, PlayText, type Defense, type PlaySide, type PlayStep } from '#shared'
+import { PlayFormations, PlayNarrator, PlayTemplates, PlayText, type Defense, type PlayStep } from '#shared'
 
 const id = String(useRoute().params.id)
 const { plays, status, error, add } = usePlays(id)
@@ -8,10 +8,9 @@ const { access } = useTeamAccess(id)
 const toast = useToast()
 const open = ref(false)
 const pasted = ref('')
-const side = ref<PlaySide>('links')
 const busy = ref(false)
 
-async function create(play: { name?: string | null; defense: Defense; steps: PlayStep[] }) {
+async function create(play: { name?: string | null; defense: Defense; steps: PlayStep[]; otherSteps?: PlayStep[] | null }) {
   busy.value = true
   try {
     const saved = await add({ name: null, ...play })
@@ -45,7 +44,7 @@ const info = (d: Defense, steps: PlayStep[]) => `${d === 'ohne' ? 'ohne Abwehr' 
             <UIcon name="i-lucide-route" class="size-5 shrink-0 text-(--ui-primary)" />
             <span class="min-w-0 flex-1">
               <span class="block font-medium">{{ PlayNarrator.title(p) }}</span>
-              <span class="block text-xs text-(--ui-text-muted)">{{ info(p.defense, p.steps) }}</span>
+              <span class="block text-xs text-(--ui-text-muted)">{{ info(p.defense, p.steps) }}{{ p.otherSteps ? ' · Seiten verschieden' : '' }}</span>
             </span>
             <UIcon name="i-lucide-chevron-right" class="size-4 text-(--ui-text-muted)" />
           </NuxtLink>
@@ -65,15 +64,11 @@ const info = (d: Defense, steps: PlayStep[]) => `${d === 'ohne' ? 'ohne Abwehr' 
             </UButton>
           </div>
           <div>
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <p class="text-sm font-medium">Standardspielzug übernehmen</p>
-              <div class="flex gap-1" role="group" aria-label="Seite, auf der es losgeht">
-                <UButton v-for="s in (['links', 'rechts'] as const)" :key="s" size="sm" color="neutral" :variant="side === s ? 'solid' : 'soft'" :aria-pressed="side === s" @click="side = s">{{ s === 'links' ? 'Links' : 'Rechts' }}</UButton>
-              </div>
-            </div>
+            <p class="text-sm font-medium">Standardspielzug übernehmen</p>
+            <p class="mb-2 text-xs text-(--ui-text-muted)">Links und rechts wechselst du später beim Anschauen.</p>
             <ul class="divide-y divide-(--ui-border) rounded-lg bg-(--ui-bg-elevated)/50">
               <li v-for="t in PlayTemplates.LIST" :key="t.key">
-                <button type="button" class="flex w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60" :disabled="busy" :data-template="t.key" @click="create({ ...PlayTemplates.create(t.key, side), name: `${t.title}, ${side}` })">
+                <button type="button" class="flex w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60" :disabled="busy" :data-template="t.key" @click="create({ ...PlayTemplates.create(t.key), name: t.title })">
                   <span class="min-w-0 flex-1">
                     <span class="block font-medium">{{ t.title }} <span class="text-xs font-normal text-(--ui-text-muted)">gegen {{ t.defense }}</span></span>
                     <span class="block text-xs text-(--ui-text-muted)">{{ t.hint }}</span>

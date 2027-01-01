@@ -89,6 +89,8 @@ export interface PlayRecord {
   name: string | null
   defense: Defense
   steps: PlayStep[]
+  /** eigene Version der anderen Seite; null oder leer = gespiegelt aus steps */
+  otherSteps?: PlayStep[] | null
   createdAt: string
 }
 

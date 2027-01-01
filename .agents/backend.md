@@ -47,7 +47,7 @@ aufrufbar“ für `accept_invite`/`invite_info` (Absicht: brauchen den geheimen 
 | `h4a_reports` | `sgid`, `parser_version`, `data` (jsonb) | lesen: angemeldet; schreiben: nur Secret Key |
 | `push_subscriptions` | Web-Push-Abo je Gerät (`endpoint`, `p256dh`, `auth`, `device`) + `notify_results/changes/reminders` | nur Eigentümer |
 | `shot_charts` | Wurfbilder je `(team_id, opponent)`: optional Foto (`storage_path`, Bildmaße), `shots` (jsonb, digitale Würfe), `game_id`/`taken_on`, `notes` | lesen/anlegen: alle Mitglieder; ändern/löschen: eigene, Eigentümer + Co alle |
-| `plays` | Spielzüge je `team_id`: `name` (null = automatisch), `defense`, `steps` (jsonb), siehe `spielzuege.md` | lesen: alle Mitglieder; anlegen/ändern/löschen: Eigentümer + Co-Trainer:innen |
+| `plays` | Spielzüge je `team_id`: `name` (null = automatisch), `defense`, `steps` (jsonb), `other_steps` (eigene Version der anderen Seite, meist null), siehe `spielzuege.md` | lesen: alle Mitglieder; anlegen/ändern/löschen: Eigentümer + Co-Trainer:innen |
 | `ai_summaries` | KI-Zusammenfassungen je `(team_id, kind, subject)`: `kind` `game` (subject = gID) oder `opponent` (subject = Kurzname), `content` (jsonb, `AiSummary`) | Eigentümer + Co-Trainer:innen (enthält Inhalte aus Notizen) |
 | `festspielen_cache` | ermittelte Festspiel-Daten je Verein (Männer), `key` = `m-<og>-<verein>` | keine Policy → nur Secret Key |
 | `league_snapshots` | letzter Spielplan je `(og, league_id)` + `reminded` (gIDs) | keine Policy → nur Secret Key |
