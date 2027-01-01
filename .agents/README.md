@@ -14,6 +14,7 @@ Bitte bei größeren Änderungen die passende Datei mitpflegen.
 | [festspielen.md](festspielen.md) | Einbindung der Festspielregeln aus dem Repo miggi92/Festspielen |
 | [benachrichtigungen.md](benachrichtigungen.md) | Push: Ablauf, Klassen, Konfiguration, Grenzen |
 | [wurfbilder.md](wurfbilder.md) | Wurfbilder: Datenmodell, Foto-Erkennung (Claude), Editor, PDF |
+| [spielzuege.md](spielzuege.md) | Spielzüge: Datenmodell, automatische Ansagen, Vorschläge, Bedienung |
 | [live.md](live.md) | Live-Erfassung: Ablauf, Speichern, Spieluhr, h4a-Liveticker |
 | [offline.md](offline.md) | Offline-Modus: Service Worker, Zwischenspeicher, Warteschlange, Anmeldung ohne Netz |
 | [ki.md](ki.md) | KI-Zusammenfassungen: Datenblatt, Prompt, Speicherung, PDF |

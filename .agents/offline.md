@@ -16,7 +16,7 @@ In Hallen ist das Netz oft schlecht. Ziel: App startet ohne Netz, zeigt den zule
    - Lesen: Ergebnis im localStorage (`trainerbank-cache-v1:<uid>:<schlüssel>`); bei Netzfehler oder nach 8 s
      Zeitüberschreitung der letzte Stand (`status.stale`). `listTeams` fällt notfalls auf einzeln geladene Mannschaften zurück.
    - Schreiben ohne Netz → Warteschlange `Outbox` (`shared/offline/Outbox.ts`, getestet) in
-     `trainerbank-outbox-v1:<uid>`: Spielnotizen, Spielerinfos, Wurfbilder **ohne Foto** (anlegen, ändern, löschen).
+     `trainerbank-outbox-v1:<uid>`: Spielnotizen, Spielerinfos, Spielzüge, Wurfbilder **ohne Foto** (anlegen, ändern, löschen).
      Ein Eintrag je Datensatz; spätere Änderungen ersetzen frühere; offline angelegt + gelöscht = nichts.
      Wartet für einen Datensatz schon etwas, geht auch die nächste Änderung in die Warteschlange (Reihenfolge).
    - Offline angelegte Wurfbilder bekommen ihre ID im Browser (`NewShotChart.id`); kam das Anlegen doch an

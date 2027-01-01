@@ -1,0 +1,36 @@
+# Spielzüge (Taktiktafel)
+
+Ziel: Ein Spielzug entsteht am Handy durch Antippen. Ansagen, Name und sinnvolle Zielpositionen kommen von der App.
+
+## Datenmodell (`shared/plays/types.ts`)
+- Ein Spielzug ist eine Liste von Schritten. Schritt 0 = Startaufstellung.
+- `p`: Position jeder Figur am Ende des Schritts, in Metern wie bei den Wurfbildern (x −10 … +10, y = Abstand zur Torlinie).
+  `LA … KM` Angriff, `D1 … D6` Abwehr (nur bei der gewählten Formation), `TW` Torwart.
+- `b`: Ball bei einem Angreifer, `'tor'` oder freie Koordinate.
+- `n`: eigene Ansage. Leer = automatisch. Automatische Texte werden **nie gespeichert**, sonst veralten sie beim Ändern.
+- `name: null` = automatischer Name.
+
+## Klassen (`shared/plays/`, Tests in `tests/plays.test.ts`)
+| Klasse | Aufgabe |
+| --- | --- |
+| `PlayFormations` | Startaufstellungen gegen 6:0, 5:1, 3:2:1, ohne Abwehr |
+| `PlaySteps` | Bearbeiten ohne Seiteneffekte; spätere Schritte ziehen mit, solange die Figur dort gleich steht; `act` legt bei Bedarf selbst einen Schritt an |
+| `PlayReader` | erkennt aus zwei Schritten, was passiert (Kreuzung mit/ohne Ball, Einlaufen, Sperre, Stoßen, Pass, Wurf …) |
+| `PlayNarrator` | formuliert Ansage und Name, erkennt den Jugo |
+| `PlayAdvisor` | Aktionen für eine angetippte Figur samt Zielposition (freie Lücken, Mitspieler, Ball) |
+| `PlayTemplates` | fertige Spielzüge, bisher „Jugo" |
+| `PlayText` | Kopieren/Einfügen als Text (`TRAINERBANK-SPIELZUG {…}`), prüft Eingefügtes streng |
+
+**Jugo** = A passt zu C, B kreuzt ohne Ball hinter A, C spielt auf B zurück. Die Vorlage stammt aus einem Spielzug des Trainers.
+
+Die Schwellen (ab wann eine Bewegung „stoßen" oder „nach links" heißt) sind Faustregeln in `PlayReader`. Neue Aktionen brauchen
+einen Ereignistyp dort, einen Text im `PlayNarrator` und meist einen Vorschlag im `PlayAdvisor`.
+
+## Oberfläche
+- `/teams/:id/spielzuege` Liste, `/teams/:id/spielzuege/:playId` Tafel (`PlayEditor`, `PlayCourt`, `usePlayPlayer`).
+- Antippen = auswählen, Vorschlag antippen (Feld oder Knopf) = ausführen, ziehen = freier Laufweg, Ball ziehen = Pass, Tor = Wurf.
+- Änderungen speichern sich gebündelt von selbst (1 s, beim Verlassen sofort); auch offline über die Warteschlange.
+
+## Rechte
+Alle Mitglieder sehen die Spielzüge, Trainer:in und Co-Trainer:innen bearbeiten sie (`TeamAccess.editPlays`, RLS in der Tabelle `plays`).
+Ohne die Migration `20270101100000_plays.sql` zeigt die Seite einen Hinweis, der Rest der App läuft weiter.

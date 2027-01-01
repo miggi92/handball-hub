@@ -1,6 +1,6 @@
 // Vertrag für die Daten eines Trainers (Mannschaften, Spielerinfos, Spielnotizen).
 // Zwei Umsetzungen: SupabaseTrainerRepository (mit Account) und LocalTrainerRepository (Demo, im Browser).
-import type { AiSummary, AiSummaryKind, MemberRole, NotificationKind, Position, Shot, ShotChartInfo, TeamRole } from '#shared'
+import type { AiSummary, AiSummaryKind, Defense, MemberRole, NotificationKind, PlayStep, Position, Shot, ShotChartInfo, TeamRole } from '#shared'
 
 export interface TeamRecord {
   id: string
@@ -81,6 +81,17 @@ export interface ShotChartRecord extends ShotChartInfo {
 /** id optional: offline angelegte Wurfbilder bringen ihre ID mit */
 export type NewShotChart = Omit<ShotChartRecord, 'id' | 'path' | 'createdAt' | 'ownerId'> & { id?: string }
 
+/** Spielzug einer Mannschaft (Taktiktafel) */
+export interface PlayRecord {
+  id: string
+  teamId: string
+  /** eigener Name; null = automatisch (PlayNarrator) */
+  name: string | null
+  defense: Defense
+  steps: PlayStep[]
+  createdAt: string
+}
+
 /** Web-Push-Abo eines Geräts inkl. Einstellungen je Ereignistyp */
 export interface PushSubscriptionRecord {
   endpoint: string
@@ -115,6 +126,11 @@ export interface TrainerRepository {
   removeShotChart(chart: ShotChartRecord): Promise<void>
   /** Anzeige-URLs je Wurfbild-ID (bei Supabase signiert, 1 Stunde gültig) */
   shotChartUrls(charts: ShotChartRecord[]): Promise<Map<string, string>>
+  /** Spielzüge einer Mannschaft, älteste zuerst; die ID vergibt die App (auch offline) */
+  listPlays(teamId: string): Promise<PlayRecord[]>
+  addPlay(play: PlayRecord): Promise<void>
+  updatePlay(play: PlayRecord): Promise<void>
+  removePlay(play: PlayRecord): Promise<void>
   /** Teilen (nur mit Account) */
   listMembers(teamId: string): Promise<MemberRecord[]>
   updateMemberRole(teamId: string, userId: string, role: MemberRole): Promise<void>

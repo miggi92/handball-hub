@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { OfflineError, OfflineTrainerRepository } from '../app/repositories/OfflineTrainerRepository'
-import type { ShotChartRecord, TrainerRepository } from '../app/repositories/TrainerRepository'
+import { PlayFormations } from '#shared'
+import type { PlayRecord, ShotChartRecord, TrainerRepository } from '../app/repositories/TrainerRepository'
 
 class MemStorage {
   map = new Map<string, string>()
@@ -33,6 +34,7 @@ function setup() {
   const net = { up: true }
   const server = new Map<string, ShotChartRecord>([['c1', chart('c1', 1)]])
   const notes = new Map<string, unknown>()
+  const plays = new Map<string, PlayRecord>()
   const guard = async <T>(fn: () => T) => {
     if (!net.up) throw netErr()
     return fn()
@@ -55,11 +57,18 @@ function setup() {
     removeShotChart: vi.fn((c: ShotChartRecord) => guard(() => void server.delete(c.id))),
     saveGameNote: vi.fn((n: { teamId: string; gameId: string }) => guard(() => void notes.set(`${n.teamId}|${n.gameId}`, n))),
     getGameNote: vi.fn((t: string, g: string) => guard(() => notes.get(`${t}|${g}`) ?? null)),
+    listPlays: vi.fn((t: string) => guard(() => [...plays.values()].filter((p) => p.teamId === t))),
+    addPlay: vi.fn((p: PlayRecord) => guard(() => {
+      if (plays.has(p.id)) throw Object.assign(new Error('duplicate key'), { code: '23505' })
+      plays.set(p.id, p)
+    })),
+    updatePlay: vi.fn((p: PlayRecord) => guard(() => void plays.set(p.id, p))),
+    removePlay: vi.fn((p: PlayRecord) => guard(() => void plays.delete(p.id))),
     listTeams: vi.fn(() => guard(() => [{ id: 't1' }])),
     addTeam: vi.fn(() => guard(() => ({ id: 't2' }))),
   } as unknown as TrainerRepository
   const repo = new OfflineTrainerRepository(inner, new MemStorage(), () => net.up, 50)
-  return { net, server, notes, inner, repo }
+  return { net, server, notes, plays, inner, repo }
 }
 
 describe('OfflineTrainerRepository', () => {
@@ -104,6 +113,24 @@ describe('OfflineTrainerRepository', () => {
     repo.onStatus((s) => statuses.push(s.pending))
     await new Promise((r) => setTimeout(r, 0))
     expect(statuses.at(-1)).toBe(0)
+  })
+
+  it('Spielzüge offline anlegen, ändern und löschen', async () => {
+    const { net, plays, inner, repo } = setup()
+    const play = (id: string, name: string | null = null): PlayRecord => ({ id, teamId: 't1', name, defense: '6:0', steps: PlayFormations.create('6:0'), createdAt: 'x' })
+    await repo.addPlay(play('p1'))
+    await repo.listPlays('t1')
+    net.up = false
+    await repo.addPlay(play('p2'))
+    await repo.updatePlay(play('p2', 'Jugo'))
+    await repo.removePlay(play('p1'))
+    expect((await repo.listPlays('t1')).map((p) => [p.id, p.name])).toEqual([['p2', 'Jugo']])
+    // Anlegen kam schon an, nur die Antwort ging verloren
+    plays.set('p2', play('p2'))
+    net.up = true
+    await repo.sync()
+    expect([...plays.values()].map((p) => [p.id, p.name])).toEqual([['p2', 'Jugo']])
+    expect(inner.removePlay).toHaveBeenCalledTimes(1)
   })
 
   it('schreibt Änderungen hinter wartende Änderungen desselben Datensatzes', async () => {

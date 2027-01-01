@@ -1,0 +1,76 @@
+// Spielzug bearbeiten. Alle Methoden liefern neue Schritte und lassen die alten unverändert (einfaches Rückgängig).
+import type { BallSpot, CourtPoint, PieceId, PlayAction, PlayStep } from './types'
+
+export class PlaySteps {
+  static readonly MAX = 40
+
+  static same(a: BallSpot | undefined, b: BallSpot | undefined) {
+    return Array.isArray(a) && Array.isArray(b) ? a[0] === b[0] && a[1] === b[1] : a === b
+  }
+
+  static clamp([x, y]: CourtPoint): CourtPoint {
+    const r = (v: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, v)) * 100) / 100
+    return [r(x, -10, 10), r(y, 0.4, 12.7)]
+  }
+
+  /** Position ändern; spätere Schritte ziehen mit, solange die Figur dort noch am selben Platz steht */
+  static move(steps: PlayStep[], at: number, id: PieceId, pos: CourtPoint): PlayStep[] {
+    const old = steps[at]!.p[id]
+    const to = PlaySteps.clamp(pos)
+    return PlaySteps.carry(steps, at, (s) => PlaySteps.same(s.p[id], old), (s) => ({ ...s, p: { ...s.p, [id]: to } }))
+  }
+
+  static ball(steps: PlayStep[], at: number, spot: BallSpot): PlayStep[] {
+    const old = steps[at]!.b
+    return PlaySteps.carry(steps, at, (s) => PlaySteps.same(s.b, old), (s) => ({ ...s, b: spot }))
+  }
+
+  static note(steps: PlayStep[], at: number, n: string): PlayStep[] {
+    return steps.map((s, i) => (i === at ? { ...s, n } : s))
+  }
+
+  /** Schritt hinter `at` einfügen; null, wenn der Ball schon im Tor ist oder zu viele Schritte da sind */
+  static add(steps: PlayStep[], at: number): PlayStep[] | null {
+    const cur = steps[at]!
+    if (cur.b === 'tor' || steps.length >= PlaySteps.MAX) return null
+    return [...steps.slice(0, at + 1), { p: { ...cur.p }, b: cur.b, n: '' }, ...steps.slice(at + 1)]
+  }
+
+  static remove(steps: PlayStep[], at: number): PlayStep[] {
+    return at > 0 ? steps.filter((_, i) => i !== at) : steps
+  }
+
+  /**
+   * Aktion ausführen. Was nacheinander passieren muss, kommt von selbst in einen neuen Schritt:
+   * zweiter Lauf desselben Spielers, zweiter Pass, Lauf nach dem Fangen, Pass/Wurf nach einem Lauf mit Ball.
+   */
+  static act(steps: PlayStep[], at: number, id: PieceId, action: PlayAction): { steps: PlayStep[]; at: number } | null {
+    const cur = steps[at]!
+    const prev = steps[at - 1]
+    if (prev) {
+      const moved = (who: BallSpot) => typeof who === 'string' && !!cur.p[who] && !PlaySteps.same(prev.p[who], cur.p[who])
+      const passed = !PlaySteps.same(prev.b, cur.b)
+      const movers = [id, ...Object.keys(action.also ?? {})]
+      const next = (action.pos && (movers.some((m) => m !== 'tor' && moved(m as BallSpot)) || (passed && cur.b === id))) || (action.ball && (passed || moved(cur.b)))
+      // Ball schon im Tor: ein anderer Abschluss ersetzt den Wurf, alles andere geht nicht mehr
+      if (cur.b === 'tor') {
+        if (action.pos) return null
+      } else if (next) {
+        const added = PlaySteps.add(steps, at)
+        if (!added) return null
+        steps = added
+        at++
+      }
+    }
+    if (action.pos) steps = PlaySteps.move(steps, at, id, action.pos)
+    for (const [who, pos] of Object.entries(action.also ?? {})) steps = PlaySteps.move(steps, at, who, pos)
+    if (action.ball) steps = PlaySteps.ball(steps, at, action.ball)
+    return { steps, at }
+  }
+
+  private static carry(steps: PlayStep[], at: number, still: (s: PlayStep) => boolean, change: (s: PlayStep) => PlayStep) {
+    let end = at
+    while (end < steps.length && still(steps[end]!)) end++
+    return steps.map((s, i) => (i >= at && i < end ? change(s) : s))
+  }
+}

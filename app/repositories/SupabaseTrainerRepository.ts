@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AiSummary, AiSummaryKind, MemberRole } from '#shared'
 import { StoredSession } from '~/services/StoredSession'
-import type { GameNoteRecord, InviteInfo, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { GameNoteRecord, InviteInfo, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayRecord, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
-/** Speichert in Supabase (teams, team_members, team_invites, players, game_notes, shot_charts + Bucket shot-charts). RLS regelt, wer was sieht. */
+/** Speichert in Supabase (teams, team_members, team_invites, players, game_notes, plays, shot_charts + Bucket shot-charts). RLS regelt, wer was sieht. */
 export class SupabaseTrainerRepository implements TrainerRepository {
   readonly kind = 'supabase' as const
   private static readonly BUCKET = 'shot-charts'
@@ -119,6 +119,30 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     const { error } = await this.db
       .from('ai_summaries')
       .upsert({ team_id: teamId, kind: summary.kind, subject, content: summary, updated_at: new Date().toISOString() }, { onConflict: 'team_id,kind,subject' })
+    if (error) throw error
+  }
+
+  async listPlays(teamId: string) {
+    const { data, error } = await this.db.from('plays').select('*').eq('team_id', teamId).order('created_at')
+    // PGRST205: Tabelle fehlt (Migration noch nicht eingespielt)
+    if (error?.code === 'PGRST205') throw new Error('Spielzüge sind in der Datenbank noch nicht eingerichtet (Migration „plays“ fehlt).')
+    if (error) throw error
+    return data.map((r): PlayRecord => ({ id: r.id, teamId: r.team_id, name: r.name, defense: r.defense, steps: r.steps, createdAt: r.created_at }))
+  }
+
+  async addPlay(p: PlayRecord) {
+    const { error } = await this.db.from('plays').insert({ id: p.id, team_id: p.teamId, name: p.name, defense: p.defense, steps: p.steps, created_at: p.createdAt })
+    if (error) throw error
+  }
+
+  async updatePlay(p: PlayRecord) {
+    // .single(): ohne Rechte (oder wenn gelöscht) ändert die Datenbank still nichts – das soll auffallen
+    const { error } = await this.db.from('plays').update({ name: p.name, defense: p.defense, steps: p.steps }).eq('id', p.id).select('id').single()
+    if (error) throw error
+  }
+
+  async removePlay(p: PlayRecord) {
+    const { error } = await this.db.from('plays').delete().eq('id', p.id)
     if (error) throw error
   }
 
