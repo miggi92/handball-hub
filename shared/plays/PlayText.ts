@@ -36,11 +36,21 @@ export class PlayText {
     }
     if (PlayFormations.ATTACKERS.some((a) => !p[a])) throw new Error('Der Spielzug ist unvollständig.')
     const b: BallSpot = s.b === 'tor' || PlayFormations.isAttacker(s.b) ? s.b : PlayText.point(s.b)
-    return { p, b, n: typeof s.n === 'string' ? s.n.slice(0, 120) : '' }
+    const c: Record<PieceId, CourtPoint> = {}
+    for (const [id, q] of Object.entries(s.c ?? {})) {
+      if (!p[id]) continue
+      const [x, y] = PlayText.pair(q)
+      c[id] = [Math.min(20, Math.max(-20, x)), Math.min(20, Math.max(-20, y))]
+    }
+    return { p, b, ...(Object.keys(c).length ? { c } : {}), n: typeof s.n === 'string' ? s.n.slice(0, 120) : '' }
   }
 
   private static point(q: unknown): CourtPoint {
+    return PlaySteps.clamp(PlayText.pair(q))
+  }
+
+  private static pair(q: unknown): CourtPoint {
     if (!Array.isArray(q) || q.length !== 2 || !q.every((v) => typeof v === 'number' && Number.isFinite(v))) throw new Error('Der Spielzug ist unvollständig.')
-    return PlaySteps.clamp(q as CourtPoint)
+    return q as CourtPoint
   }
 }

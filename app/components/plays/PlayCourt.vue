@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Spielfeldhälfte für Spielzüge: Figuren, Laufwege, Pässe und vorgeschlagene Zielpositionen.
-// Bedienung: Figur ziehen = Laufweg, antippen = auswählen, Vorschlag antippen = ausführen, Tor antippen = Wurf.
-import { PlayFormations, PlayReader, ShotGeometry, type BallSpot, type CourtPoint, type PieceId, type PlayAction, type PlayStep } from '#shared'
+// Bedienung: Figur ziehen = Laufweg, Punkt auf dem Laufweg ziehen = Bogen, antippen = auswählen, Vorschlag antippen = ausführen, Tor antippen = Wurf.
+import { PlayFormations, PlayPath, PlayReader, PlaySteps, ShotGeometry, type BallSpot, type CourtPoint, type PieceId, type PlayAction, type PlayStep } from '#shared'
 
 const props = withDefaults(
   defineProps<{ step: PlayStep; prev?: PlayStep | null; progress?: number | null; actions?: PlayAction[]; selected?: PieceId | null; editable?: boolean }>(),
@@ -14,6 +14,7 @@ const emit = defineEmits<{
   dragStart: []
   move: [id: PieceId, pos: CourtPoint]
   ball: [spot: BallSpot]
+  bend: [id: PieceId, bend: CourtPoint | null]
 }>()
 
 const line = (r: number) => ShotGeometry.arc(r).map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')
@@ -24,47 +25,51 @@ const radius = (id: PieceId) => (isOwn(id) ? 0.92 : 0.78)
 const mix = (a: CourtPoint, b: CourtPoint, t: number): CourtPoint => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 const ballPos = (s: PlayStep): CourtPoint => (s.b === 'tor' ? [0, -0.45] : typeof s.b === 'string' ? [s.p[s.b]![0] + 0.8, s.p[s.b]![1] + 0.74] : s.b)
 
-const drag = shallowRef<{ id: PieceId | 'ball' | 'tor'; pointer: number; x: number; y: number; offset: CourtPoint; on: boolean } | null>(null)
+const drag = shallowRef<{ id: PieceId | 'ball' | 'tor'; curve?: boolean; pointer: number; x: number; y: number; offset: CourtPoint; on: boolean } | null>(null)
 const freeBall = shallowRef<CourtPoint | null>(null)
+
+/** Ort einer Figur, beim Abspielen unterwegs auf ihrem Laufweg */
+function spot(id: PieceId): CourtPoint {
+  const to = props.step.p[id]!
+  return props.prev && props.progress != null ? new PlayPath(props.prev.p[id]!, to, props.step.c?.[id]).at(props.progress) : to
+}
 
 // Abwehr zuerst, Angriff darüber
 const pieces = computed(() =>
   Object.keys(props.step.p)
     .sort((a, b) => Number(isOwn(a)) - Number(isOwn(b)))
-    .map((id) => {
-      const to = props.step.p[id]!
-      return { id, own: isOwn(id), r: radius(id), pos: props.prev && props.progress != null ? mix(props.prev.p[id]!, to, props.progress) : to }
-    }),
+    .map((id) => ({ id, own: isOwn(id), r: radius(id), pos: spot(id) })),
 )
 const ball = computed<CourtPoint>(() => {
   if (freeBall.value) return freeBall.value
+  // wer mit Ball läuft, nimmt ihn auf seinem Bogen mit
+  if (PlayFormations.isAttacker(props.step.b) && (!props.prev || props.prev.b === props.step.b)) {
+    const [x, y] = spot(props.step.b)
+    return [x + 0.8, y + 0.74]
+  }
   return props.prev && props.progress != null ? mix(ballPos(props.prev), ballPos(props.step), props.progress) : ballPos(props.step)
 })
 
-function arrow(a: CourtPoint, b: CourtPoint, cut: number) {
-  const d = PlayReader.distance(a, b)
-  if (d < cut + 0.35) return null
-  const [ux, uy] = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
-  const [x, y] = [b[0] - ux * cut, b[1] - uy * cut]
-  const [h, w] = [0.5, 0.32]
-  return { line: `M${a[0]} ${a[1]}L${x} ${y}`, head: `M${x - ux * h - uy * w} ${y - uy * h + ux * w}L${x} ${y}L${x - ux * h + uy * w} ${y - uy * h - ux * w}` }
-}
 const runs = computed(() => {
   const { prev, step } = props
   if (!prev) return []
   return Object.keys(step.p).flatMap((id) => {
     const a = prev.p[id]!
     const b = step.p[id]!
-    return PlayReader.distance(a, b) > 0.15 ? [{ id, from: a, r: radius(id), color: isOwn(id) ? 'var(--color-bank-500)' : '#8cc6f2', arrow: arrow(a, b, radius(id) + 0.08) }] : []
+    const path = new PlayPath(a, b, step.c?.[id])
+    return PlayReader.distance(a, b) > 0.15 ? [{ id, from: a, mid: path.at(0.5), long: PlayReader.distance(a, b) > 2.6, r: radius(id), color: isOwn(id) ? 'var(--color-bank-500)' : '#8cc6f2', arrow: path.arrow(radius(id) + 0.08) }] : []
   })
 })
 const pass = computed(() => {
   if (!props.prev) return null
   const changed = freeBall.value || JSON.stringify(props.prev.b) !== JSON.stringify(props.step.b)
   const shot = props.step.b === 'tor' && !freeBall.value
-  return changed ? { shot, arrow: arrow(ballPos(props.prev), freeBall.value ?? ballPos(props.step), shot ? 0.1 : 0.5) } : null
+  return changed ? { shot, arrow: new PlayPath(ballPos(props.prev), freeBall.value ?? ballPos(props.step)).arrow(shot ? 0.1 : 0.5) } : null
 })
 const targets = computed(() => (props.editable && props.progress == null && !drag.value?.on ? props.actions.filter((a) => a.pos) : []))
+
+// Griffe zum Biegen der Laufwege
+const handles = computed(() => (props.editable && props.progress == null ? runs.value.filter((r) => r.long) : []))
 
 // ---------- Bedienung
 const svg = ref<SVGSVGElement | null>(null)
@@ -85,6 +90,12 @@ function down(e: PointerEvent) {
     return
   }
   const toBall = PlayReader.distance(q, ball.value)
+  const handle = near(handles.value.map((h) => ({ id: h.id, pos: h.mid })), 1.1)
+  if (handle && handle.d < Math.min(piece?.d ?? 9, toBall)) {
+    drag.value = { id: handle.id, curve: true, pointer: e.pointerId, x: e.clientX, y: e.clientY, offset: [0, 0], on: false }
+    svg.value!.setPointerCapture(e.pointerId)
+    return
+  }
   const id = toBall < Math.min(0.62, piece?.d ?? 1.3) ? 'ball' : q[1] < 0.35 && Math.abs(q[0]) < 2.4 ? 'tor' : piece?.id
   if (!id) return emit('select', null)
   const at = id === 'ball' ? ball.value : id === 'tor' ? q : props.step.p[id]!
@@ -102,7 +113,8 @@ function moveTo(e: PointerEvent) {
   }
   const q = point(e)
   const to: CourtPoint = [q[0] + d.offset[0], q[1] + d.offset[1]]
-  if (d.id === 'ball') freeBall.value = [Math.min(10, Math.max(-10, to[0])), Math.min(13, Math.max(-0.8, to[1]))]
+  if (d.curve) emit('bend', d.id, PlayPath.bendThrough(props.prev!.p[d.id]!, props.step.p[d.id]!, PlaySteps.clamp(to)))
+  else if (d.id === 'ball') freeBall.value = [Math.min(10, Math.max(-10, to[0])), Math.min(PlaySteps.DEPTH, Math.max(-0.8, to[1]))]
   else emit('move', d.id, to)
 }
 
@@ -124,7 +136,7 @@ function up(e: PointerEvent) {
 function catcher(q: CourtPoint): BallSpot {
   if (q[1] < 0.5 && Math.abs(q[0]) < 2.4) return 'tor'
   const near = PlayFormations.ATTACKERS.map((id) => ({ id, d: PlayReader.distance(q, props.step.p[id]!) })).sort((a, b) => a.d - b.d)[0]!
-  return near.d < 1.6 ? near.id : [Math.round(q[0] * 100) / 100, Math.round(Math.min(12.7, Math.max(0.4, q[1])) * 100) / 100]
+  return near.d < 1.6 ? near.id : PlaySteps.clamp(q)
 }
 
 const label = (id: PieceId) => (id === 'TW' ? 'Torwart' : id.startsWith('D') ? `Abwehr ${id.slice(1)}` : id)
@@ -145,7 +157,7 @@ function key(e: KeyboardEvent, id: PieceId) {
 <template>
   <svg
     ref="svg"
-    viewBox="-10.7 -1.5 21.4 15"
+    :viewBox="`-10.7 -1.5 21.4 ${PlaySteps.DEPTH + 2.6}`"
     class="block max-h-[62vh] w-full select-none bg-(--color-court)"
     :class="editable && 'touch-none'"
     role="group"
@@ -158,7 +170,8 @@ function key(e: KeyboardEvent, id: PieceId) {
     <path :d="six" fill="#143a6b" stroke="var(--color-court-line)" stroke-width="0.12" />
     <g fill="none" stroke="var(--color-court-line)" stroke-width="0.12">
       <path :d="nine" stroke-dasharray="0.45 0.35" />
-      <path d="M-10 13.5V0H10V13.5M-0.5 7H0.5M-0.15 4H0.15" />
+      <path :d="`M-10 ${PlaySteps.DEPTH + 1.1}V0H10V${PlaySteps.DEPTH + 1.1}`" />
+      <path d="M-0.5 7H0.5M-0.15 4H0.15" />
     </g>
     <path d="M-1.5 0V-1H1.5V0" fill="none" stroke="#fff" stroke-width="0.2" />
 
@@ -189,6 +202,8 @@ function key(e: KeyboardEvent, id: PieceId) {
       <text v-if="p.own || p.id === 'TW'" y="0.26" text-anchor="middle" class="pointer-events-none text-[0.72px] font-bold" :fill="p.own ? '#1b0e00' : '#fff'">{{ p.id }}</text>
     </g>
     <circle :cx="ball[0]" :cy="ball[1]" r="0.44" fill="#fff" stroke="var(--color-court)" stroke-width="0.12" class="pointer-events-none" />
+
+    <circle v-for="h in handles" :key="h.id" :data-bend="h.id" :cx="h.mid[0]" :cy="h.mid[1]" r="0.3" :fill="h.color" stroke="#fff" stroke-width="0.12" class="cursor-grab" />
 
     <!-- vorgeschlagene Zielpositionen -->
     <g v-for="(t, i) in targets" :key="t.key" :data-target="t.key" :transform="`translate(${t.pos![0]} ${t.pos![1]})`" class="cursor-pointer">

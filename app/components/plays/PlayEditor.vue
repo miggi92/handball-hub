@@ -72,6 +72,9 @@ function move(id: PieceId, pos: CourtPoint) {
   selected.value = id
   change(PlaySteps.move(steps.value, at.value, id, pos))
 }
+function bend(id: PieceId, to: CourtPoint | null) {
+  change(PlaySteps.bend(steps.value, at.value, id, to))
+}
 function dropBall(spot: BallSpot) {
   change(PlaySteps.ball(steps.value, at.value, spot))
 }
@@ -119,6 +122,7 @@ const noteText = computed({
         @drag-start="remember"
         @move="move"
         @ball="dropBall"
+        @bend="bend"
       />
       <p class="min-h-12 bg-[#143a6b] px-4 py-3 font-semibold text-white" aria-live="polite" data-caption>{{ caption }}</p>
     </div>
@@ -129,7 +133,7 @@ const noteText = computed({
       </UButton>
     </div>
     <p v-else-if="editable && !playing" class="text-sm text-(--ui-text-muted)">
-      {{ at ? 'Spieler antippen: Du bekommst passende Aktionen und Positionen. Ziehen geht auch.' : 'Startaufstellung: Spieler verschieben und antippen, wer den Ball hat. Dann weiter mit Schritt 1.' }}
+      {{ at ? 'Spieler antippen: Du bekommst passende Aktionen und Positionen. Ziehen geht auch. Den Punkt auf einem Laufweg ziehen macht ihn rund.' : 'Startaufstellung: Spieler verschieben und antippen, wer den Ball hat. Dann weiter mit Schritt 1.' }}
     </p>
 
     <div class="flex flex-wrap gap-2" role="group" aria-label="Schritte">

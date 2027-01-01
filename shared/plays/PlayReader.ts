@@ -23,6 +23,11 @@ export class PlayReader {
     return PlayReader.toGoal(q) < 8.3 && Math.abs(q[0]) < 6
   }
 
+  /** Platz auf Außen in der Ecke */
+  static atWing(q: CourtPoint) {
+    return Math.abs(q[0]) >= 6 && q[1] < 6
+  }
+
   static defenders(s: PlayStep): CourtPoint[] {
     return Object.entries(s.p).flatMap(([id, q]) => (id.startsWith('D') ? [q] : []))
   }
@@ -53,6 +58,7 @@ export class PlayReader {
 
   private static run(cur: PlayStep, who: Attacker, a: CourtPoint, b: CourtPoint, ball: boolean): Exclude<PlayEvent['type'], 'cross' | 'switch' | 'pass' | 'shot'> {
     const closer = PlayReader.toGoal(a) - PlayReader.toGoal(b)
+    if (!ball && (who === 'LA' || who === 'RA') && PlayReader.atWing(a) && b[1] >= 9) return 'high'
     if (PlayReader.atCircle(b)) {
       if (ball) return 'break'
       if (!PlayReader.atCircle(a)) return 'circle'
@@ -90,7 +96,7 @@ export class PlayReader {
 
   private static zone(q: CourtPoint | null) {
     if (!q) return 'rueckraum'
-    if (Math.abs(q[0]) >= 6 && q[1] < 6) return 'aussen'
+    if (PlayReader.atWing(q)) return 'aussen'
     return PlayReader.toGoal(q) < 8.3 ? 'kreis' : 'rueckraum'
   }
 }

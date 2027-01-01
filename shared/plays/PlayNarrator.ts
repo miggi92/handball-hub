@@ -9,6 +9,7 @@ export class PlayNarrator {
   private static readonly RUNS: Record<RunEvent['type'], [one: string, many: string]> = {
     push: ['stößt', 'stoßen'],
     break: ['bricht durch', 'brechen durch'],
+    high: ['kommt hoch', 'kommen hoch'],
     circle: ['läuft ein', 'laufen ein'],
     screen: ['sperrt', 'sperren'],
     release: ['setzt sich ab', 'setzen sich ab'],
@@ -53,31 +54,40 @@ export class PlayNarrator {
 
   static name(steps: PlayStep[], defense: Defense): string {
     const marks: string[] = []
+    const crosses: { from: Attacker; to: Attacker }[] = []
     let shot: Attacker | null = null
     const jugo = PlayNarrator.isJugo(steps)
     for (let i = 1; i < steps.length; i++) {
       for (const e of PlayReader.events(steps[i - 1]!, steps[i]!)) {
         if (e.type === 'switch') marks.push(jugo ? 'Jugo' : `Kreuzung ${e.from}/${e.to}`)
+        if (e.type === 'cross') crosses.push(e)
         if (e.type === 'cross') marks.push(`Kreuzung ${e.from}/${e.to}`)
-        if (e.type === 'circle') marks.push(e.who === 'LA' || e.who === 'RA' ? `Einläufer ${e.who}` : `Übergang ${e.who}`)
+        if (e.type === 'high') marks.push(`Hoher Einläufer ${e.who}`)
+        // wer schon hoch kam, läuft nicht noch einmal extra ein
+        if (e.type === 'circle' && !marks.includes(`Hoher Einläufer ${e.who}`)) marks.push(e.who === 'LA' || e.who === 'RA' ? `Einläufer ${e.who}` : `Übergang ${e.who}`)
         if (e.type === 'screen') marks.push(`Sperre ${e.who}`)
+        if (e.type === 'release') marks.push(`Absetzen ${e.who}`)
         if (e.type === 'shot') shot = e.by
       }
     }
-    // Kreuzung und Einläufer prägen einen Spielzug mehr als eine Sperre
-    const unique = [...new Set(marks)].sort((a, b) => Number(a.startsWith('Sperre')) - Number(b.startsWith('Sperre')))
+    const [one, two] = crosses
+    if (one && two && one.to === two.from) marks.splice(0, marks.length, `Doppelkreuzung ${one.from}/${one.to}/${two.to}`, ...marks.filter((m) => !m.startsWith('Kreuzung')))
+    // Kreuzung und Einläufer prägen einen Spielzug mehr als die Arbeit am Kreis
+    const minor = (m: string) => Number(/^(Sperre|Absetzen)/.test(m))
+    const unique = [...new Set(marks)].sort((a, b) => minor(a) - minor(b))
     const base = unique.slice(0, 2).join(' + ') || (defense === 'ohne' ? 'Spielzug' : `Spielzug gegen ${defense}`)
     return shot ? `${base}, Wurf ${shot}` : base
   }
 
   /**
    * Jugo: A spielt auf die andere Seite zu C, währenddessen oder danach kreuzt B ohne Ball hinter A,
-   * und C spielt auf B zurück.
+   * und C spielt auf B zurück (oder überraschend auf A). Auch Leerkreuz oder leeres Kreuzen genannt.
    */
   static isJugo(steps: PlayStep[]): boolean {
     const balls = steps.map((s) => s.b).filter((b, i, all) => i === 0 || b !== all[i - 1])
     const pairs = steps.slice(1).flatMap((s, i) => PlayReader.events(steps[i]!, s)).filter((e) => e.type === 'switch')
-    return pairs.some((e) => balls.some((b, i) => b === e.from && PlayFormations.isAttacker(balls[i + 1]) && balls[i + 1] !== e.to && balls[i + 2] === e.to))
+    // kommt der Außen hoch, ist es ein hoher Einläufer und kein Jugo
+    return pairs.some((e) => e.to !== 'LA' && e.to !== 'RA' && balls.some((b, i) => b === e.from && PlayFormations.isAttacker(balls[i + 1]) && balls[i + 1] !== e.to && (balls[i + 2] === e.to || balls[i + 2] === e.from)))
   }
 
   private static flush(runs: Map<string, Attacker[]>) {

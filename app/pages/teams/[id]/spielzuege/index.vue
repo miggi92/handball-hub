@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Spielzüge der Mannschaft: Liste, neuer Spielzug (Abwehr oder Vorlage wählen), kopierten Spielzug einfügen
-import { PlayFormations, PlayNarrator, PlayTemplates, PlayText, type Defense, type PlayStep } from '#shared'
+import { PlayFormations, PlayNarrator, PlayTemplates, PlayText, type Defense, type PlaySide, type PlayStep } from '#shared'
 
 const id = String(useRoute().params.id)
 const { plays, status, error, add } = usePlays(id)
@@ -8,6 +8,7 @@ const { access } = useTeamAccess(id)
 const toast = useToast()
 const open = ref(false)
 const pasted = ref('')
+const side = ref<PlaySide>('links')
 const busy = ref(false)
 
 async function create(play: { name?: string | null; defense: Defense; steps: PlayStep[] }) {
@@ -52,7 +53,7 @@ const info = (d: Defense, steps: PlayStep[]) => `${d === 'ohne' ? 'ohne Abwehr' 
       </ul>
     </SectionCard>
     <p v-else class="py-8 text-center text-sm text-(--ui-text-muted)">
-      {{ access.editPlays ? 'Noch keine Spielzüge. Leg den ersten an oder starte mit der Vorlage „Jugo“.' : 'Noch keine Spielzüge.' }}
+      {{ access.editPlays ? 'Noch keine Spielzüge. Leg den ersten an oder übernimm einen Standardspielzug.' : 'Noch keine Spielzüge.' }}
     </p>
 
     <UModal v-model:open="open" title="Neuer Spielzug" description="Gegen welche Abwehr?">
@@ -64,8 +65,23 @@ const info = (d: Defense, steps: PlayStep[]) => `${d === 'ohne' ? 'ohne Abwehr' 
             </UButton>
           </div>
           <div>
-            <p class="mb-2 text-sm font-medium">Mit Vorlage starten</p>
-            <UButton v-for="t in PlayTemplates.NAMES" :key="t" block size="lg" color="neutral" variant="soft" icon="i-lucide-route" :disabled="busy" @click="create(PlayTemplates.create(t))">{{ t }}</UButton>
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <p class="text-sm font-medium">Standardspielzug übernehmen</p>
+              <div class="flex gap-1" role="group" aria-label="Seite, auf der es losgeht">
+                <UButton v-for="s in (['links', 'rechts'] as const)" :key="s" size="sm" color="neutral" :variant="side === s ? 'solid' : 'soft'" :aria-pressed="side === s" @click="side = s">{{ s === 'links' ? 'Links' : 'Rechts' }}</UButton>
+              </div>
+            </div>
+            <ul class="divide-y divide-(--ui-border) rounded-lg bg-(--ui-bg-elevated)/50">
+              <li v-for="t in PlayTemplates.LIST" :key="t.key">
+                <button type="button" class="flex w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60" :disabled="busy" :data-template="t.key" @click="create({ ...PlayTemplates.create(t.key, side), name: `${t.title}, ${side}` })">
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-medium">{{ t.title }} <span class="text-xs font-normal text-(--ui-text-muted)">gegen {{ t.defense }}</span></span>
+                    <span class="block text-xs text-(--ui-text-muted)">{{ t.hint }}</span>
+                  </span>
+                  <UIcon name="i-lucide-plus" class="size-4 shrink-0 text-(--ui-primary)" />
+                </button>
+              </li>
+            </ul>
           </div>
           <div>
             <UFormField label="Kopierten Spielzug einfügen"><UTextarea v-model="pasted" :rows="2" class="w-full" :placeholder="`${PlayText.PREFIX} …`" /></UFormField>

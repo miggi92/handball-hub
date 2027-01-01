@@ -5,6 +5,9 @@ import { PlaySteps } from './PlaySteps'
 import type { Attacker, CourtPoint, Defense, PieceId, PlayAction, PlayStep } from './types'
 
 export class PlayAdvisor {
+  /** Kreuzen im Bogen hinter dem Mitspieler herum */
+  private static readonly BEHIND: CourtPoint = [0, 0.9]
+
   constructor(
     private readonly step: PlayStep,
     private readonly defense: Defense,
@@ -15,8 +18,8 @@ export class PlayAdvisor {
     const me = this.step.p[id]!
     const holder = PlayFormations.isAttacker(this.step.b) ? this.step.b : null
     const list: PlayAction[] = []
-    const run = (key: string, label: string, pos: CourtPoint | null, ball?: Attacker) => {
-      if (pos && PlayReader.distance(me, pos) >= PlayReader.MIN) list.push({ key, label, pos: PlaySteps.clamp(pos), ...(ball ? { ball } : {}) })
+    const run = (key: string, label: string, pos: CourtPoint | null, ball?: Attacker, bend?: CourtPoint) => {
+      if (pos && PlayReader.distance(me, pos) >= PlayReader.MIN) list.push({ key, label, pos: PlaySteps.clamp(pos), ...(ball ? { ball } : {}), ...(bend ? { bend } : {}) })
     }
     const circle = PlayReader.atCircle(me)
 
@@ -29,12 +32,12 @@ export class PlayAdvisor {
       }
     } else {
       list.push({ key: 'pass', label: 'Pass', ball: id })
-      if (holder && !circle) run('cross', `Kreuzen mit ${holder}`, this.behind(me, holder), id)
+      if (holder && !circle) run('cross', `Kreuzen mit ${holder}`, this.behind(me, holder), id, PlayAdvisor.BEHIND)
       const partner = this.partner(id, holder)
       if (partner) {
         const q = this.step.p[partner]!
         const dir = Math.sign(q[0] - me[0])
-        list.push({ key: 'switch', label: `Hinter ${partner} kreuzen`, pos: PlaySteps.clamp([q[0] + dir * 3.3, q[1] + 1.3]), also: { [partner]: [me[0], me[1]] } })
+        list.push({ key: 'switch', label: `Hinter ${partner} kreuzen`, pos: PlaySteps.clamp([q[0] + dir * 3.3, q[1] + 1.3]), bend: PlayAdvisor.BEHIND, also: { [partner]: [me[0], me[1]] } })
       }
       if (circle) {
         const d = this.blockTarget(holder)
@@ -47,7 +50,9 @@ export class PlayAdvisor {
         run('release', 'Absetzen', this.gapFor(id, 7.6, true))
       } else {
         run('circle', id === 'LA' || id === 'RA' ? 'Einlaufen' : 'An den Kreis', this.gapFor(id, 7.6, true))
-        if (id !== 'LA' && id !== 'RA') run('push', 'Anlaufen', this.gapFor(id, 9.4))
+        if (PlayReader.atWing(me)) run('high', 'Hoch kommen', this.high(me), undefined, [Math.sign(me[0]) * 1.8, 1])
+        else run('push', 'Anlaufen', this.gapFor(id, 9.4))
+        if (id !== 'LA' && id !== 'RA' && me[1] < 12.5) run('windup', 'Anlauf holen', [me[0] * 0.8, me[1] + 2.7])
       }
     }
     run('home', 'Zurück', PlayFormations.home(id, this.defense))
@@ -89,6 +94,13 @@ export class PlayAdvisor {
     const me = this.step.p[id]!
     const near = backs.filter((b) => b !== id && b !== holder && PlayReader.toGoal(this.step.p[b]!) > 8.3 && Math.abs(this.step.p[b]![0] - me[0]) > 0.5)
     return near.find((b) => PlayReader.distance(me, this.step.p[b]!) < 7) ?? null
+  }
+
+  /** Außen kommt hoch: hinter die eigene Rückraumseite */
+  private high(me: CourtPoint): CourtPoint {
+    const backs = (['RL', 'RM', 'RR'] as const).map((b) => this.step.p[b]!)
+    const deep = Math.max(11.8, ...backs.filter((b) => Math.abs(b[0] - Math.sign(me[0]) * 3.5) < 3.6).map((b) => b[1]))
+    return [Math.sign(me[0]) * 3.5, deep + 2.2]
   }
 
   private side(me: CourtPoint, dir: 1 | -1): CourtPoint {
