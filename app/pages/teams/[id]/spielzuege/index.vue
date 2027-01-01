@@ -73,7 +73,7 @@ const info = (d: Defense, steps: PlayStep[]) => `${d === 'ohne' ? 'ohne Abwehr' 
             </div>
             <ul class="divide-y divide-(--ui-border) rounded-lg bg-(--ui-bg-elevated)/50">
               <li v-for="t in PlayTemplates.LIST" :key="t.key">
-                <button type="button" class="flex w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60" :disabled="busy" :data-template="t.key" @click="create(PlayTemplates.create(t.key, side))">
+                <button type="button" class="flex w-full items-center gap-3 px-3 py-2.5 text-left disabled:opacity-60" :disabled="busy" :data-template="t.key" @click="create({ ...PlayTemplates.create(t.key, side), name: `${t.title}, ${side}` })">
                   <span class="min-w-0 flex-1">
                     <span class="block font-medium">{{ t.title }} <span class="text-xs font-normal text-(--ui-text-muted)">gegen {{ t.defense }}</span></span>
                     <span class="block text-xs text-(--ui-text-muted)">{{ t.hint }}</span>

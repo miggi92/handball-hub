@@ -81,13 +81,13 @@ export class PlayNarrator {
 
   /**
    * Jugo: A spielt auf die andere Seite zu C, währenddessen oder danach kreuzt B ohne Ball hinter A,
-   * und C spielt auf B zurück.
+   * und C spielt auf B zurück (oder überraschend auf A). Auch Leerkreuz oder leeres Kreuzen genannt.
    */
   static isJugo(steps: PlayStep[]): boolean {
     const balls = steps.map((s) => s.b).filter((b, i, all) => i === 0 || b !== all[i - 1])
     const pairs = steps.slice(1).flatMap((s, i) => PlayReader.events(steps[i]!, s)).filter((e) => e.type === 'switch')
     // kommt der Außen hoch, ist es ein hoher Einläufer und kein Jugo
-    return pairs.some((e) => e.to !== 'LA' && e.to !== 'RA' && balls.some((b, i) => b === e.from && PlayFormations.isAttacker(balls[i + 1]) && balls[i + 1] !== e.to && balls[i + 2] === e.to))
+    return pairs.some((e) => e.to !== 'LA' && e.to !== 'RA' && balls.some((b, i) => b === e.from && PlayFormations.isAttacker(balls[i + 1]) && balls[i + 1] !== e.to && (balls[i + 2] === e.to || balls[i + 2] === e.from)))
   }
 
   private static flush(runs: Map<string, Attacker[]>) {

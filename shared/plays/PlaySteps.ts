@@ -27,6 +27,16 @@ export class PlaySteps {
     return PlaySteps.carry(steps, at, (s) => PlaySteps.same(s.b, old), (s) => ({ ...s, b: spot }))
   }
 
+  /** Laufweg zu diesem Schritt als Bogen; null = gerade */
+  static bend(steps: PlayStep[], at: number, id: PieceId, bend: CourtPoint | null): PlayStep[] {
+    return steps.map((s, i) => {
+      if (i !== at) return s
+      const { c, ...rest } = s
+      const next = Object.fromEntries(Object.entries({ ...c, [id]: bend }).filter(([, v]) => v)) as Record<PieceId, CourtPoint>
+      return Object.keys(next).length ? { ...rest, c: next } : rest
+    })
+  }
+
   static note(steps: PlayStep[], at: number, n: string): PlayStep[] {
     return steps.map((s, i) => (i === at ? { ...s, n } : s))
   }
@@ -64,8 +74,8 @@ export class PlaySteps {
         at++
       }
     }
-    if (action.pos) steps = PlaySteps.move(steps, at, id, action.pos)
-    for (const [who, pos] of Object.entries(action.also ?? {})) steps = PlaySteps.move(steps, at, who, pos)
+    if (action.pos) steps = PlaySteps.bend(PlaySteps.move(steps, at, id, action.pos), at, id, action.bend ?? null)
+    for (const [who, pos] of Object.entries(action.also ?? {})) steps = PlaySteps.bend(PlaySteps.move(steps, at, who, pos), at, who, null)
     if (action.ball) steps = PlaySteps.ball(steps, at, action.ball)
     return { steps, at }
   }
@@ -74,8 +84,10 @@ export class PlaySteps {
   static mirror(steps: PlayStep[]): PlayStep[] {
     const other: Record<PieceId, PieceId> = { LA: 'RA', RA: 'LA', RL: 'RR', RR: 'RL' }
     const flip = ([x, y]: CourtPoint): CourtPoint => [x ? -x : 0, y]
+    const swap = (r: Record<PieceId, CourtPoint>) => Object.fromEntries(Object.entries(r).map(([id, q]) => [other[id] ?? id, flip(q)]))
     return steps.map((s) => ({
-      p: Object.fromEntries(Object.entries(s.p).map(([id, q]) => [other[id] ?? id, flip(q)])),
+      p: swap(s.p),
+      ...(s.c ? { c: swap(s.c) } : {}),
       b: Array.isArray(s.b) ? flip(s.b) : ((other[s.b] ?? s.b) as BallSpot),
       n: '',
     }))

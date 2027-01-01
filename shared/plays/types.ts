@@ -14,6 +14,8 @@ export interface PlayStep {
   /** Positionen am Ende des Schritts */
   p: Record<PieceId, CourtPoint>
   b: BallSpot
+  /** Bögen: Abstand der Wegmitte von der geraden Linie (PlayPath); fehlt = gerade */
+  c?: Record<PieceId, CourtPoint>
   /** eigene Ansage; leer = automatisch (PlayNarrator) */
   n: string
 }
@@ -33,6 +35,8 @@ export interface PlayAction {
   label: string
   pos?: CourtPoint
   ball?: BallSpot
+  /** Laufweg als Bogen (siehe PlayStep.c) */
+  bend?: CourtPoint
   /** Mitspieler, die dabei gleichzeitig laufen */
   also?: Record<PieceId, CourtPoint>
 }

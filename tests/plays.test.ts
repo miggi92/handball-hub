@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PlayAdvisor, PlayFormations, PlayNarrator, PlayReader, PlaySteps, PlayTemplates, PlayText, type Defense, type PlayStep } from '#shared'
+import { PlayAdvisor, PlayFormations, PlayNarrator, PlayPath, PlayReader, PlaySteps, PlayTemplates, PlayText, type Defense, type PlayStep } from '#shared'
 
 /** Aktionen wie in der App antippen: [Spieler, Aktion] */
 function tap(defense: Defense, taps: [string, string][]) {
@@ -75,6 +75,9 @@ describe('PlayTemplates', () => {
   it('Namen entstehen automatisch, auf beiden Seiten', () => {
     expect(names('links')).toEqual([
       'Jugo, Wurf RL',
+      'Jugo, Wurf RM',
+      'Jugo, Wurf RM',
+      'Jugo + Sperre KM, Wurf KM',
       'Kreuzung RM/RL + Sperre KM, Wurf RL',
       'Doppelkreuzung RM/RL/RR + Sperre KM, Wurf RR',
       'Einläufer LA, Wurf RR',
@@ -83,7 +86,7 @@ describe('PlayTemplates', () => {
       'Absetzen KM, Wurf KM',
     ])
     expect(names('rechts')[0]).toBe('Jugo, Wurf RR')
-    expect(names('rechts')[4]).toBe('Hoher Einläufer RA + Sperre KM, Wurf RA')
+    expect(names('rechts')[7]).toBe('Hoher Einläufer RA + Sperre KM, Wurf RA')
   })
   it.each(PlayTemplates.LIST.map((t) => t.key))('%s: jeder Schritt hat eine Ansage, niemand steht im Torraum oder auf einem anderen', (key) => {
     const { steps } = PlayTemplates.create(key)
@@ -148,6 +151,32 @@ describe('PlaySteps', () => {
   it('Start bleibt beim Löschen', () => {
     expect(PlaySteps.remove(start(), 0)).toHaveLength(2)
     expect(PlaySteps.remove(start(), 1)).toHaveLength(1)
+  })
+})
+
+describe('Bögen', () => {
+  it('Weg geht durch den gezogenen Punkt und endet am Ziel', () => {
+    const bend = PlayPath.bendThrough([0, 10], [4, 10], [2, 12])!
+    const path = new PlayPath([0, 10], [4, 10], bend)
+    expect([path.at(0), path.at(0.5), path.at(1)]).toEqual([[0, 10], [2, 12], [4, 10]])
+    expect(PlayPath.bendThrough([0, 10], [4, 10], [2, 10.2])).toBeNull()
+  })
+  it('Pfeil endet vor der Figur, zu kurze Wege haben keinen', () => {
+    const end = new PlayPath([0, 10], [4, 10], [0, 2]).arrow(1)!.line.split(' ').slice(-2).map(Number)
+    expect(Math.hypot(end[0]! - 4, end[1]! - 10)).toBeCloseTo(1, 1)
+    expect(new PlayPath([0, 10], [1, 10]).arrow(1)).toBeNull()
+  })
+  it('biegen, gerade machen, spiegeln, kopieren', () => {
+    const s = PlaySteps.bend(PlaySteps.move(PlayFormations.create('6:0'), 1, 'RL', [0, 11]), 1, 'RL', [0.5, 1])
+    expect(PlaySteps.mirror(s)[1]!.c).toEqual({ RR: [-0.5, 1] })
+    expect(PlayText.read(PlayText.write({ name: 'x', steps: s })).steps).toEqual(s)
+    expect(PlaySteps.add(s, 1)![2]!.c).toBeUndefined()
+    expect('c' in PlaySteps.bend(s, 1, 'RL', null)[1]!).toBe(false)
+  })
+  it('Kreuzen und hoch kommen schlägt die App als Bogen vor', () => {
+    const { steps } = tap('6:0', [['RR', 'pass'], ['LA', 'high']])
+    expect(steps[1]!.c?.LA).toBeDefined()
+    expect(tap('6:0', [['RL', 'cross']]).steps[1]!.c?.RL).toBeDefined()
   })
 })
 
