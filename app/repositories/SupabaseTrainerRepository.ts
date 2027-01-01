@@ -127,18 +127,27 @@ export class SupabaseTrainerRepository implements TrainerRepository {
     // PGRST205: Tabelle fehlt (Migration noch nicht eingespielt)
     if (error?.code === 'PGRST205') throw new Error('Spielzüge sind in der Datenbank noch nicht eingerichtet (Migration „plays“ fehlt).')
     if (error) throw error
-    return data.map((r): PlayRecord => ({ id: r.id, teamId: r.team_id, name: r.name, defense: r.defense, steps: r.steps, createdAt: r.created_at }))
+    return data.map((r): PlayRecord => ({ id: r.id, teamId: r.team_id, name: r.name, defense: r.defense, steps: r.steps, otherSteps: r.other_steps, createdAt: r.created_at }))
+  }
+
+  /** other_steps nur mitschicken, wenn gesetzt: So läuft alles andere auch ohne die Migration „plays_other_side" */
+  private static playRow(p: PlayRecord) {
+    return { name: p.name, defense: p.defense, steps: p.steps, ...(p.otherSteps === undefined ? {} : { other_steps: p.otherSteps }) }
+  }
+
+  private static playError(error: { code?: string }) {
+    return error.code === 'PGRST204' ? new Error('Eigene Versionen je Seite sind in der Datenbank noch nicht eingerichtet (Migration „plays_other_side“ fehlt).') : error
   }
 
   async addPlay(p: PlayRecord) {
-    const { error } = await this.db.from('plays').insert({ id: p.id, team_id: p.teamId, name: p.name, defense: p.defense, steps: p.steps, created_at: p.createdAt })
-    if (error) throw error
+    const { error } = await this.db.from('plays').insert({ id: p.id, team_id: p.teamId, ...SupabaseTrainerRepository.playRow(p), created_at: p.createdAt })
+    if (error) throw SupabaseTrainerRepository.playError(error)
   }
 
   async updatePlay(p: PlayRecord) {
     // .single(): ohne Rechte (oder wenn gelöscht) ändert die Datenbank still nichts – das soll auffallen
-    const { error } = await this.db.from('plays').update({ name: p.name, defense: p.defense, steps: p.steps }).eq('id', p.id).select('id').single()
-    if (error) throw error
+    const { error } = await this.db.from('plays').update(SupabaseTrainerRepository.playRow(p)).eq('id', p.id).select('id').single()
+    if (error) throw SupabaseTrainerRepository.playError(error)
   }
 
   async removePlay(p: PlayRecord) {

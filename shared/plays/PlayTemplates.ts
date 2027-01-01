@@ -1,9 +1,7 @@
-// Standardspielzüge zum Übernehmen. Aufgeschrieben für „links"; rechts entsteht durch Spiegeln.
+// Standardspielzüge zum Übernehmen, aufgeschrieben für links; rechts zeigt die App durch Spiegeln (PlaySides).
 import { PlayFormations } from './PlayFormations'
-import { PlaySteps } from './PlaySteps'
 import type { BallSpot, CourtPoint, Defense, PieceId, PlayStep } from './types'
 
-export type PlaySide = 'links' | 'rechts'
 type Move = [moves: Record<PieceId, CourtPoint>, ball: BallSpot, curves?: Record<PieceId, CourtPoint>]
 
 interface Template {
@@ -150,13 +148,13 @@ export class PlayTemplates {
     },
   ]
 
-  static create(key: string, side: PlaySide = 'links'): { defense: Defense; steps: PlayStep[] } {
+  static create(key: string): { defense: Defense; steps: PlayStep[] } {
     const t = PlayTemplates.LIST.find((x) => x.key === key)
     if (!t) throw new Error(`Unbekannter Standardspielzug: ${key}`)
     const first = PlayFormations.start(t.defense)
     Object.assign(first.p, t.start)
     const steps = [first]
     for (const [p, b, c] of t.moves) steps.push({ p: { ...steps.at(-1)!.p, ...p }, b, ...(c ? { c } : {}), n: '' })
-    return { defense: t.defense, steps: side === 'links' ? steps : PlaySteps.mirror(steps) }
+    return { defense: t.defense, steps }
   }
 }

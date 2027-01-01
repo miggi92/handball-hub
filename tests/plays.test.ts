@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PlayAdvisor, PlayFormations, PlayNarrator, PlayPath, PlayReader, PlaySteps, PlayTemplates, PlayText, type Defense, type PlayStep } from '#shared'
+import { PlayAdvisor, PlayFormations, PlayNarrator, PlayPath, PlayReader, PlaySides, PlaySteps, PlayTemplates, PlayText, type Defense, type PlayStep } from '#shared'
 
 /** Aktionen wie in der App antippen: [Spieler, Aktion] */
 function tap(defense: Defense, taps: [string, string][]) {
@@ -71,7 +71,7 @@ describe('Spielzüge: nur antippen', () => {
 })
 
 describe('PlayTemplates', () => {
-  const names = (side: 'links' | 'rechts') => PlayTemplates.LIST.map((t) => { const c = PlayTemplates.create(t.key, side); return PlayNarrator.name(c.steps, c.defense) })
+  const names = (side: 'links' | 'rechts') => PlayTemplates.LIST.map((t) => { const c = PlayTemplates.create(t.key); return PlayNarrator.name(PlaySides.view(c, side === 'rechts'), c.defense) })
   it('Namen entstehen automatisch, auf beiden Seiten', () => {
     expect(names('links')).toEqual([
       'Jugo, Wurf RL',
@@ -100,7 +100,7 @@ describe('PlayTemplates', () => {
     })
     expect(steps.at(-1)!.b).toBe('tor')
     expect(PlayText.read(PlayText.write({ name: '', steps })).steps).toEqual(steps)
-    expect(PlaySteps.mirror(PlaySteps.mirror(steps))).toEqual(steps)
+    expect(PlaySides.mirror(PlaySides.mirror(steps))).toEqual(steps)
   })
 })
 
@@ -154,6 +154,32 @@ describe('PlaySteps', () => {
   })
 })
 
+describe('PlaySides', () => {
+  it.each(PlayTemplates.LIST.map((t) => t.key))('%s: Seite erkannt, gespiegelt die andere', (key) => {
+    const { steps } = PlayTemplates.create(key)
+    expect(PlaySides.of(steps)).toBe('links')
+    expect(PlaySides.of(PlaySides.mirror(steps))).toBe('rechts')
+  })
+  it('ohne Läufe zählt der erste Pass nach außen', () => {
+    expect(PlaySides.of(tap('6:0', [['RR', 'pass']]).steps)).toBe('rechts')
+    expect(PlaySides.of(PlayFormations.create('6:0'))).toBe('links')
+  })
+  it('tauscht Seiten in eigenen Texten, zweimal ergibt das Original', () => {
+    const t = 'RL stößt nach links, Links bleibt LA, rechte Seite recht ruhig, RM wartet'
+    expect(PlaySides.text(t)).toBe('RR stößt nach rechts, Rechts bleibt RA, linke Seite recht ruhig, RM wartet')
+    expect(PlaySides.text(PlaySides.text(t))).toBe(t)
+    const steps = PlaySteps.note(PlayTemplates.create('jugo').steps, 2, t)
+    expect(PlaySides.mirror(PlaySides.mirror(steps))).toEqual(steps)
+  })
+  it('eigene Version hat Vorrang und wird mitkopiert', () => {
+    const { steps } = PlayTemplates.create('jugo')
+    const otherSteps = PlaySides.mirror(steps).slice(0, 3)
+    expect(PlaySides.view({ steps, otherSteps }, true)).toBe(otherSteps)
+    expect(PlaySides.view({ steps, otherSteps: null }, true)).toEqual(PlaySides.mirror(steps))
+    expect(PlayText.read(PlayText.write({ name: 'x', steps, otherSteps })).otherSteps).toEqual(otherSteps)
+  })
+})
+
 describe('Bögen', () => {
   it('Weg geht durch den gezogenen Punkt und endet am Ziel', () => {
     const bend = PlayPath.bendThrough([0, 10], [4, 10], [2, 12])!
@@ -168,7 +194,7 @@ describe('Bögen', () => {
   })
   it('biegen, gerade machen, spiegeln, kopieren', () => {
     const s = PlaySteps.bend(PlaySteps.move(PlayFormations.create('6:0'), 1, 'RL', [0, 11]), 1, 'RL', [0.5, 1])
-    expect(PlaySteps.mirror(s)[1]!.c).toEqual({ RR: [-0.5, 1] })
+    expect(PlaySides.mirror(s)[1]!.c).toEqual({ RR: [-0.5, 1] })
     expect(PlayText.read(PlayText.write({ name: 'x', steps: s })).steps).toEqual(s)
     expect(PlaySteps.add(s, 1)![2]!.c).toBeUndefined()
     expect('c' in PlaySteps.bend(s, 1, 'RL', null)[1]!).toBe(false)
