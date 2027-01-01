@@ -1,11 +1,12 @@
 import type { AiSummary, AiSummaryKind } from '#shared'
-import type { GameNoteRecord, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayerRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
+import type { GameNoteRecord, InviteRecord, MemberRecord, NewShotChart, NewTeam, PlayRecord, PlayerRecord, ShotChartRecord, TeamRecord, TrainerRepository } from './TrainerRepository'
 
 interface Store {
   teams: TeamRecord[]
   players: PlayerRecord[]
   notes: GameNoteRecord[]
   shotCharts: ShotChartRecord[]
+  plays?: PlayRecord[]
   aiSummaries?: { teamId: string; subject: string; summary: AiSummary }[]
 }
 
@@ -66,6 +67,7 @@ export class LocalTrainerRepository implements TrainerRepository {
     s.teams = s.teams.filter((t) => t.id !== id)
     s.notes = s.notes.filter((n) => n.teamId !== id)
     s.shotCharts = s.shotCharts.filter((c) => c.teamId !== id)
+    s.plays = s.plays?.filter((p) => p.teamId !== id)
     this.write(s)
   }
 
@@ -99,6 +101,28 @@ export class LocalTrainerRepository implements TrainerRepository {
     const s = this.read()
     const keep = (s.aiSummaries ?? []).filter((x) => !(x.teamId === teamId && x.subject === subject && x.summary.kind === summary.kind))
     s.aiSummaries = [...keep, { teamId, subject, summary }]
+    this.write(s)
+  }
+
+  async listPlays(teamId: string) {
+    return (this.read().plays ?? []).filter((p) => p.teamId === teamId)
+  }
+
+  async addPlay(p: PlayRecord) {
+    const s = this.read()
+    s.plays = [...(s.plays ?? []), p]
+    this.write(s)
+  }
+
+  async updatePlay(p: PlayRecord) {
+    const s = this.read()
+    s.plays = (s.plays ?? []).map((x) => (x.id === p.id ? p : x))
+    this.write(s)
+  }
+
+  async removePlay(p: PlayRecord) {
+    const s = this.read()
+    s.plays = (s.plays ?? []).filter((x) => x.id !== p.id)
     this.write(s)
   }
 

@@ -1,10 +1,10 @@
 // Offline-Schicht um das Supabase-Repository (Hallen haben oft schlechtes Netz):
 // - Lesen: Ergebnis wird im Browser zwischengespeichert; ohne Netz (oder nach Zeitüberschreitung) kommt der letzte Stand.
-// - Schreiben: Spielnotizen, Spielerinfos und Wurfbilder ohne Foto landen ohne Netz in einer Warteschlange (Outbox)
+// - Schreiben: Spielnotizen, Spielerinfos, Spielzüge und Wurfbilder ohne Foto landen ohne Netz in einer Warteschlange (Outbox)
 //   und werden übertragen, sobald wieder Netz da ist. Ausstehende Änderungen werden über gelesene Daten gelegt.
 // - Alles andere (Mannschaft anlegen, Teilen, Foto hochladen, Push) braucht Netz und meldet das verständlich.
 import { Outbox, type AiSummary, type AiSummaryKind, type MemberRole, type OutboxEntry } from '#shared'
-import type { TeamRecord, GameNoteRecord, NewShotChart, NewTeam, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TrainerRepository } from './TrainerRepository'
+import type { TeamRecord, GameNoteRecord, NewShotChart, NewTeam, PlayRecord, PlayerRecord, PushSubscriptionRecord, ShotChartRecord, TrainerRepository } from './TrainerRepository'
 
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
@@ -269,6 +269,17 @@ export class OfflineTrainerRepository implements TrainerRepository {
           throw err
         }
       }
+      case 'play': {
+        const p = e.data as PlayRecord
+        if (e.op === 'delete') return this.inner.removePlay(p)
+        if (!e.created) return this.inner.updatePlay(p)
+        try {
+          return await this.inner.addPlay(p)
+        } catch (err) {
+          if ((err as { code?: string }).code === '23505') return this.inner.updatePlay(p)
+          throw err
+        }
+      }
       default:
         throw new Error(`Unbekannte Änderung: ${e.kind}`)
     }
@@ -376,6 +387,25 @@ export class OfflineTrainerRepository implements TrainerRepository {
   async saveAiSummary(teamId: string, subject: string, summary: AiSummary) {
     await this.live(() => this.inner.saveAiSummary(teamId, subject, summary))
     this.store(`${this.cachePrefix(await this.uid())}ai:${teamId}:${summary.kind}:${subject}`, summary)
+  }
+
+  // ---------- Spielzüge
+
+  async listPlays(teamId: string) {
+    const list = await this.read(`plays:${teamId}`, () => this.inner.listPlays(teamId))
+    return (await this.outbox()).overlay(list, 'play', (p) => p.id, (p) => p.teamId === teamId)
+  }
+
+  async addPlay(p: PlayRecord) {
+    await this.write('play', p.id, () => this.inner.addPlay(p), (box) => box.put('play', p.id, p, { created: true }))
+  }
+
+  async updatePlay(p: PlayRecord) {
+    await this.write('play', p.id, () => this.inner.updatePlay(p), (box) => box.put('play', p.id, p))
+  }
+
+  async removePlay(p: PlayRecord) {
+    await this.write('play', p.id, () => this.inner.removePlay(p), (box) => box.delete('play', p.id, p))
   }
 
   // ---------- Wurfbilder

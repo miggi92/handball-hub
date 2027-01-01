@@ -22,8 +22,8 @@ const roleItems = [
   { label: TEAM_ROLES.player, value: 'player' },
 ]
 const rights: { role: MemberRole; icon: string; text: string }[] = [
-  { role: 'coach', icon: 'i-lucide-clipboard-pen', text: 'sieht und bearbeitet alles: Spielnotizen, Spielerinfos, Wurfbilder' },
-  { role: 'player', icon: 'i-lucide-eye', text: 'sieht Spiele, Gegneranalysen und Wurfbilder, kann Würfe erfassen – keine Notizen und Spielerinfos' },
+  { role: 'coach', icon: 'i-lucide-clipboard-pen', text: 'sieht und bearbeitet alles: Spielnotizen, Spielerinfos, Spielzüge, Wurfbilder' },
+  { role: 'player', icon: 'i-lucide-eye', text: 'sieht Spiele, Gegneranalysen, Spielzüge und Wurfbilder, kann Würfe erfassen – keine Notizen und Spielerinfos' },
 ]
 
 const link = (i: InviteRecord) => `${window.location.origin}/einladung/${i.token}`

@@ -10,12 +10,13 @@ const tabs = computed(() => [
   { label: 'Spiele', to: `${base.value}/spiele`, icon: 'i-lucide-calendar' },
   { label: 'Kader', to: `${base.value}/kader`, icon: 'i-lucide-users' },
   { label: 'Gegner', to: `${base.value}/gegner`, icon: 'i-lucide-scan-search' },
+  { label: 'Spielzüge', to: `${base.value}/spielzuege`, icon: 'i-lucide-route' },
   { label: 'Rückblick', to: `${base.value}/rueckblick`, icon: 'i-lucide-megaphone' },
   { label: 'Festspielen', to: `${base.value}/festspielen`, icon: 'i-lucide-lock' },
 ])
 // Detailseiten (Spiel, einzelner Gegner) zeigen einen Zurück-Pfeil statt der Reiter
-const detail = computed(() => /\/(spiel\/|live\/|gegner\/.+|teilen$)/.test(route.path))
-const back = computed(() => (route.path.endsWith('/teilen') ? base.value : route.path.includes('/gegner/') ? `${base.value}/gegner` : route.path.includes('/spiel/') || route.path.includes('/live/') ? `${base.value}/spiele` : '/'))
+const detail = computed(() => /\/(spiel\/|live\/|gegner\/.+|spielzuege\/.+|teilen$)/.test(route.path))
+const back = computed(() => (route.path.endsWith('/teilen') ? base.value : route.path.includes('/spielzuege/') ? `${base.value}/spielzuege` : route.path.includes('/gegner/') ? `${base.value}/gegner` : route.path.includes('/spiel/') || route.path.includes('/live/') ? `${base.value}/spiele` : '/'))
 const isActive = (t: { to: string; exact?: boolean }) => (t.exact ? route.path === t.to : route.path.startsWith(t.to))
 </script>
 

@@ -82,3 +82,9 @@ Dependabot meldete Lücken in `tar` (< 8.0.2) und `minimatch` (< 11.0.8). Beide 
 Behoben per `overrides` in `package.json` (`tar ^8.1.12`, `minimatch ^11.0.20`), bis die Werkzeuge selbst aktualisieren.
 Geprüft: `npm audit` 0, Build (Node + Vercel-Preset), Tests. Sobald `nuxt`/`nitropack` neuere Versionen mitbringen,
 die Einträge wieder entfernen (`npm ls tar minimatch` zeigt, ob sie noch nötig sind).
+
+## Spielzüge: antippen statt beschriften (01.01.2027)
+Wunsch des Trainers: nur anklicken, was passiert; Bezeichnungen und Schlüsselpositionen kommen von selbst.
+- Ansagen werden aus den Bewegungen abgeleitet und nicht gespeichert; eigener Text hat Vorrang. Regeln statt KI: sofort, offline, testbar.
+- Schritte als jsonb in einer Zeile (wie Würfe im Wurfbild): ein Spielzug wird immer ganz geladen und gespeichert.
+- Spieler:innen sehen alle Spielzüge, bearbeiten dürfen Trainer:in und Co-Trainer:innen. Details: `spielzuege.md`.

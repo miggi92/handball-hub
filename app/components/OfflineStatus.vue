@@ -8,7 +8,7 @@ const waiting = computed(() => status.value.pending - failed.value.length)
 const open = ref(false)
 const changes = (n: number) => (n === 1 ? '1 Änderung' : `${n} Änderungen`)
 
-const KINDS: Record<string, string> = { note: 'Spielnotiz', player: 'Spielerinfo', chart: 'Wurfbild' }
+const KINDS: Record<string, string> = { note: 'Spielnotiz', player: 'Spielerinfo', chart: 'Wurfbild', play: 'Spielzug' }
 const describe = (e: OutboxEntry) => `${KINDS[e.kind] ?? e.kind} ${e.op === 'delete' ? 'löschen' : 'speichern'}`
 </script>
 

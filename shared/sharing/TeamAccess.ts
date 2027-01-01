@@ -33,6 +33,10 @@ export class TeamAccess {
   editShotChart(chartOwner: string | null | undefined, me: string | null | undefined) {
     return this.isStaff || (!!chartOwner && chartOwner === me)
   }
+  /** Spielzüge anlegen und ändern; ansehen dürfen sie alle Mitglieder */
+  get editPlays() {
+    return this.isStaff
+  }
   /** Mitglieder einladen, Rollen ändern, entfernen */
   get manageMembers() {
     return this.role === 'owner'
