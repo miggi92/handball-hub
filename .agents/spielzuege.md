@@ -18,10 +18,14 @@ Ziel: Ein Spielzug entsteht am Handy durch Antippen. Ansagen, Name und sinnvolle
 | `PlayReader` | erkennt aus zwei Schritten, was passiert (Kreuzung mit/ohne Ball, Einlaufen, Sperre, Stoßen, Pass, Wurf …) |
 | `PlayNarrator` | formuliert Ansage und Name, erkennt den Jugo |
 | `PlayAdvisor` | Aktionen für eine angetippte Figur samt Zielposition (freie Lücken, Mitspieler, Ball) |
-| `PlayTemplates` | fertige Spielzüge, bisher „Jugo" |
+| `PlayTemplates` | Standardspielzüge zum Übernehmen, für links aufgeschrieben, rechts über `PlaySteps.mirror` |
 | `PlayText` | Kopieren/Einfügen als Text (`TRAINERBANK-SPIELZUG {…}`), prüft Eingefügtes streng |
 
 **Jugo** = A passt zu C, B kreuzt ohne Ball hinter A, C spielt auf B zurück. Die Vorlage stammt aus einem Spielzug des Trainers.
+**Hoher Einläufer** = Außen kommt hinter dem Rückraum hoch und läuft von dort ein. Dafür ist die Tafel bis 17 m ab Torlinie nutzbar (`PlaySteps.DEPTH`).
+
+Die übrigen Standardspielzüge sind gängige Grundformen mit beschreibenden Namen (Bezeichnungen sind je Verein verschieden).
+Neuer Standardspielzug: Eintrag in `PlayTemplates.LIST`; die Tests prüfen Ansagen, Abstände und Spiegelung mit.
 
 Die Schwellen (ab wann eine Bewegung „stoßen" oder „nach links" heißt) sind Faustregeln in `PlayReader`. Neue Aktionen brauchen
 einen Ereignistyp dort, einen Text im `PlayNarrator` und meist einen Vorschlag im `PlayAdvisor`.

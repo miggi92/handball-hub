@@ -47,7 +47,9 @@ export class PlayAdvisor {
         run('release', 'Absetzen', this.gapFor(id, 7.6, true))
       } else {
         run('circle', id === 'LA' || id === 'RA' ? 'Einlaufen' : 'An den Kreis', this.gapFor(id, 7.6, true))
-        if (id !== 'LA' && id !== 'RA') run('push', 'Anlaufen', this.gapFor(id, 9.4))
+        if (PlayReader.atWing(me)) run('high', 'Hoch kommen', this.high(me))
+        else run('push', 'Anlaufen', this.gapFor(id, 9.4))
+        if (id !== 'LA' && id !== 'RA' && me[1] < 12.5) run('windup', 'Anlauf holen', [me[0] * 0.8, me[1] + 2.7])
       }
     }
     run('home', 'Zurück', PlayFormations.home(id, this.defense))
@@ -89,6 +91,13 @@ export class PlayAdvisor {
     const me = this.step.p[id]!
     const near = backs.filter((b) => b !== id && b !== holder && PlayReader.toGoal(this.step.p[b]!) > 8.3 && Math.abs(this.step.p[b]![0] - me[0]) > 0.5)
     return near.find((b) => PlayReader.distance(me, this.step.p[b]!) < 7) ?? null
+  }
+
+  /** Außen kommt hoch: hinter die eigene Rückraumseite */
+  private high(me: CourtPoint): CourtPoint {
+    const backs = (['RL', 'RM', 'RR'] as const).map((b) => this.step.p[b]!)
+    const deep = Math.max(11.8, ...backs.filter((b) => Math.abs(b[0] - Math.sign(me[0]) * 3.5) < 3.6).map((b) => b[1]))
+    return [Math.sign(me[0]) * 3.5, deep + 2.2]
   }
 
   private side(me: CourtPoint, dir: 1 | -1): CourtPoint {

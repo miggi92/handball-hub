@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Spielfeldhälfte für Spielzüge: Figuren, Laufwege, Pässe und vorgeschlagene Zielpositionen.
 // Bedienung: Figur ziehen = Laufweg, antippen = auswählen, Vorschlag antippen = ausführen, Tor antippen = Wurf.
-import { PlayFormations, PlayReader, ShotGeometry, type BallSpot, type CourtPoint, type PieceId, type PlayAction, type PlayStep } from '#shared'
+import { PlayFormations, PlayReader, PlaySteps, ShotGeometry, type BallSpot, type CourtPoint, type PieceId, type PlayAction, type PlayStep } from '#shared'
 
 const props = withDefaults(
   defineProps<{ step: PlayStep; prev?: PlayStep | null; progress?: number | null; actions?: PlayAction[]; selected?: PieceId | null; editable?: boolean }>(),
@@ -102,7 +102,7 @@ function moveTo(e: PointerEvent) {
   }
   const q = point(e)
   const to: CourtPoint = [q[0] + d.offset[0], q[1] + d.offset[1]]
-  if (d.id === 'ball') freeBall.value = [Math.min(10, Math.max(-10, to[0])), Math.min(13, Math.max(-0.8, to[1]))]
+  if (d.id === 'ball') freeBall.value = [Math.min(10, Math.max(-10, to[0])), Math.min(PlaySteps.DEPTH, Math.max(-0.8, to[1]))]
   else emit('move', d.id, to)
 }
 
@@ -124,7 +124,7 @@ function up(e: PointerEvent) {
 function catcher(q: CourtPoint): BallSpot {
   if (q[1] < 0.5 && Math.abs(q[0]) < 2.4) return 'tor'
   const near = PlayFormations.ATTACKERS.map((id) => ({ id, d: PlayReader.distance(q, props.step.p[id]!) })).sort((a, b) => a.d - b.d)[0]!
-  return near.d < 1.6 ? near.id : [Math.round(q[0] * 100) / 100, Math.round(Math.min(12.7, Math.max(0.4, q[1])) * 100) / 100]
+  return near.d < 1.6 ? near.id : PlaySteps.clamp(q)
 }
 
 const label = (id: PieceId) => (id === 'TW' ? 'Torwart' : id.startsWith('D') ? `Abwehr ${id.slice(1)}` : id)
@@ -145,7 +145,7 @@ function key(e: KeyboardEvent, id: PieceId) {
 <template>
   <svg
     ref="svg"
-    viewBox="-10.7 -1.5 21.4 15"
+    :viewBox="`-10.7 -1.5 21.4 ${PlaySteps.DEPTH + 2.6}`"
     class="block max-h-[62vh] w-full select-none bg-(--color-court)"
     :class="editable && 'touch-none'"
     role="group"
@@ -158,7 +158,8 @@ function key(e: KeyboardEvent, id: PieceId) {
     <path :d="six" fill="#143a6b" stroke="var(--color-court-line)" stroke-width="0.12" />
     <g fill="none" stroke="var(--color-court-line)" stroke-width="0.12">
       <path :d="nine" stroke-dasharray="0.45 0.35" />
-      <path d="M-10 13.5V0H10V13.5M-0.5 7H0.5M-0.15 4H0.15" />
+      <path :d="`M-10 ${PlaySteps.DEPTH + 1.1}V0H10V${PlaySteps.DEPTH + 1.1}`" />
+      <path d="M-0.5 7H0.5M-0.15 4H0.15" />
     </g>
     <path d="M-1.5 0V-1H1.5V0" fill="none" stroke="#fff" stroke-width="0.2" />
 

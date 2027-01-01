@@ -25,7 +25,7 @@ export type PlayEvent =
   | { type: 'switch'; from: Attacker; to: Attacker }
   | { type: 'pass'; to: Attacker }
   | { type: 'shot'; by: Attacker | null; zone: 'aussen' | 'kreis' | 'rueckraum' }
-  | { type: 'push' | 'break' | 'circle' | 'screen' | 'release' | 'approach' | 'windup' | 'drop' | 'left' | 'right'; who: Attacker; ball: boolean }
+  | { type: 'push' | 'break' | 'high' | 'circle' | 'screen' | 'release' | 'approach' | 'windup' | 'drop' | 'left' | 'right'; who: Attacker; ball: boolean }
 
 /** Vorschlag zum Antippen: Zielposition und/oder neuer Ballort */
 export interface PlayAction {
